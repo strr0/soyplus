@@ -1,7 +1,7 @@
 package com.soy.common.core.constant
 
 /**
- * 通用基础常量（对齐 RuoYi Constants）。
+ * 通用基础常量定义。
  */
 object Constants {
 

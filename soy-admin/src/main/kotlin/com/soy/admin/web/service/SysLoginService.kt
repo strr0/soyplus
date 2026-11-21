@@ -114,7 +114,7 @@ class SysLoginService(
             .set(SysUser::loginDate, now)
             .set(SysUser::updateBy, userId)
             .set(SysUser::updateTime, now)
-        userMapper.update(null, wrapper)
+        userMapper.update(wrapper)
     }
 
     /**

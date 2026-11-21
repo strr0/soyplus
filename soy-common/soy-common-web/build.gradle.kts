@@ -10,6 +10,7 @@ val hutoolVersion: String = providers.gradleProperty("hutoolVersion").get()
 dependencies {
     implementation(enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}"))
     api(project(":soy-common:soy-common-core"))
+    api(project(":soy-common:soy-common-json"))
     api(enforcedPlatform("cn.hutool:hutool-bom:$hutoolVersion"))
     api("cn.hutool:hutool-core")
     api("cn.hutool:hutool-captcha")
@@ -17,7 +18,6 @@ dependencies {
     implementation("io.quarkus:quarkus-arc")
     implementation("io.quarkus:quarkus-rest")
     implementation("io.quarkus:quarkus-rest-jackson")
-    implementation("io.quarkus:quarkus-jackson")
     implementation("io.quarkus:quarkus-hibernate-validator")
 }
 

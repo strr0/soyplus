@@ -16,19 +16,34 @@ import com.soy.system.api.model.LoginBody
 import com.soy.system.api.model.LoginUser
 import com.soy.system.api.model.PasswordLoginBody
 import com.soy.system.domain.SysClient
+import com.soy.system.domain.SysConfig
+import com.soy.system.domain.SysDictData
 import com.soy.system.domain.SysDictType
 import com.soy.system.domain.SysLoginInfo
 import com.soy.system.domain.SysMenu
+import com.soy.system.domain.SysNotice
 import com.soy.system.domain.SysOperLog
 import com.soy.system.domain.SysPost
-import com.soy.system.domain.SysRoleMenuPerm
+import com.soy.system.domain.bo.SysConfigBo
+import com.soy.system.domain.bo.SysDeptBo
+import com.soy.system.domain.bo.SysDictDataBo
+import com.soy.system.domain.bo.SysDictTypeBo
+import com.soy.system.domain.bo.SysNoticeBo
+import com.soy.system.domain.bo.SysPostBo
 import com.soy.system.domain.bo.SysUserProfileBo
 import com.soy.system.domain.vo.MetaVo
 import com.soy.system.domain.vo.RouterVo
+import com.soy.system.domain.vo.SysConfigVo
+import com.soy.system.domain.vo.SysDeptVo
+import com.soy.system.domain.vo.SysDictDataVo
+import com.soy.system.domain.vo.SysDictTypeVo
+import com.soy.system.domain.vo.SysNoticeVo
+import com.soy.system.domain.vo.SysPostVo
 import com.soy.system.domain.vo.SysRoleVo
 import com.soy.system.domain.vo.SysUserVo
 import com.soy.system.domain.vo.UserInfoVo
 import com.soy.system.domain.vo.ProfileUserVo
+import com.soy.system.domain.vo.SysRoleMenuPermVo
 import io.quarkus.runtime.annotations.RegisterForReflection
 
 @RegisterForReflection(
@@ -37,10 +52,15 @@ import io.quarkus.runtime.annotations.RegisterForReflection
         BaseEntity::class, PageQuery::class, SysDictType::class, SysOperLog::class, OperLogEvent::class,
         XssValidator::class, CaptchaResource.CaptchaVo::class,
         LoginVo::class, LoginBody::class, PasswordLoginBody::class, LoginInfoEvent::class,
-        SysClient::class, SysPost::class, SysLoginInfo::class, SysRoleMenuPerm::class,
+        SysClient::class, SysPost::class, SysLoginInfo::class, SysRoleMenuPermVo::class,
         SysMenu::class, RouterVo::class, MetaVo::class, SysUserVo::class, SysRoleVo::class, UserInfoVo::class,
         ProfileUserVo::class, SysUserProfileBo::class,
         SysProfileResource.ProfileVo::class, SysProfileResource.SysUserPasswordBo::class,
+        SysConfig::class, SysConfigBo::class, SysConfigVo::class,
+        SysDictData::class, SysDictTypeBo::class, SysDictDataBo::class, SysDictTypeVo::class, SysDictDataVo::class,
+        SysPostBo::class, SysPostVo::class,
+        SysNotice::class, SysNoticeBo::class, SysNoticeVo::class,
+        SysDeptBo::class, SysDeptVo::class,
     ]
 )
 class NativeReflectionConfig

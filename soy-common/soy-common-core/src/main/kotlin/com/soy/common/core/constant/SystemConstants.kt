@@ -1,7 +1,7 @@
 package com.soy.common.core.constant
 
 /**
- * 系统常量信息（对齐 RuoYi SystemConstants）。
+ * 系统常量信息
  */
 object SystemConstants {
 

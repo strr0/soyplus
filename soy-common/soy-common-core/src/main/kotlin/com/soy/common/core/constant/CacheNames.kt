@@ -1,11 +1,7 @@
 package com.soy.common.core.constant
 
 /**
- * 缓存组名称常量（对齐 RuoYi CacheNames）。
- *
- * RuoYi 原 key 格式为 cacheNames#ttl#maxIdleTime#maxSize#local，
- * 实际 Redis key 为 '#' 前的名称 + ':' + 业务 key（如 sys_config:sys.index.sideTheme）。
- * 本项目直接用 RedisUtils 管理缓存，TTL 在写入处显式指定，常量仅保留名称部分以对齐监控页 key 命名。
+ * 缓存组名称常量，统一约定缓存名和缓存策略配置格式。
  */
 object CacheNames {
 
@@ -30,11 +26,17 @@ object CacheNames {
     /** 部门 */
     const val SYS_DEPT = "sys_dept"
 
+    /** OSS内容 */
+    const val SYS_OSS: String = "sys_oss"
+
     /** 角色自定义权限 */
     const val SYS_ROLE_CUSTOM = "sys_role_custom"
 
     /** 部门及以下权限 */
     const val SYS_DEPT_AND_CHILD = "sys_dept_and_child"
+
+    /** OSS配置 */
+    const val SYS_OSS_CONFIG: String = "sys_oss_config"
 
     /** 在线用户 */
     const val ONLINE_TOKEN_KEY = "online_tokens:"

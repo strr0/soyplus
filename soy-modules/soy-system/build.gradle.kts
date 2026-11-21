@@ -1,5 +1,6 @@
 plugins {
     kotlin("jvm")
+    kotlin("plugin.allopen")
 }
 
 val quarkusPlatformGroupId: String = providers.gradleProperty("quarkusPlatformGroupId").get()
@@ -9,12 +10,19 @@ val quarkusPlatformVersion: String = providers.gradleProperty("quarkusPlatformVe
 dependencies {
     implementation(enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}"))
     implementation(project(":soy-api:soy-api-system"))
+    implementation(project(":soy-common:soy-common-excel"))
     implementation(project(":soy-common:soy-common-log"))
     implementation(project(":soy-common:soy-common-mybatis"))
     implementation(project(":soy-common:soy-common-redis"))
     implementation(project(":soy-common:soy-common-web"))
+    implementation("io.quarkus:quarkus-cache")
     implementation("io.quarkus:quarkus-rest")
     implementation("io.quarkus:quarkus-jackson")
+    implementation("io.quarkus:quarkus-narayana-jta")
+}
+
+allOpen {
+    annotation("jakarta.enterprise.context.ApplicationScoped")
 }
 
 java {

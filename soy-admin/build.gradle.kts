@@ -12,6 +12,8 @@ val quarkusRedissonVersion: String = providers.gradleProperty("quarkusRedissonVe
 dependencies {
     implementation(enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}"))
     implementation(project(":soy-common:soy-common-core"))
+    implementation(project(":soy-common:soy-common-json"))
+    implementation(project(":soy-common:soy-common-excel"))
     implementation(project(":soy-common:soy-common-log"))
     implementation(project(":soy-common:soy-common-mybatis"))
     implementation(project(":soy-common:soy-common-redis"))

@@ -1,7 +1,7 @@
 package com.soy.common.core.constant
 
 /**
- * 全局通用键常量，业务无关的 Redis Key 前缀（对齐 RuoYi GlobalConstants）。
+ * 全局通用键常量，主要用于业务无关的 Redis Key 前缀定义。
  */
 object GlobalConstants {
 

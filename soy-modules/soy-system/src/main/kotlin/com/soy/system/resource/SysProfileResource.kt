@@ -10,10 +10,12 @@ import com.soy.common.log.enums.BusinessType
 import com.soy.common.redis.annotation.RepeatSubmit
 import com.soy.common.satoken.utils.LoginHelper
 import com.soy.common.web.encrypt.ApiEncrypt
+import com.soy.system.domain.bo.SysUserBo
 import com.soy.system.domain.bo.SysUserProfileBo
 import com.soy.system.domain.vo.ProfileUserVo
 import com.soy.system.service.ISysUserService
 import jakarta.validation.ConstraintViolationException
+import jakarta.validation.Valid
 import jakarta.validation.Validator
 import jakarta.validation.constraints.NotBlank
 import jakarta.ws.rs.GET
@@ -23,8 +25,7 @@ import jakarta.ws.rs.Produces
 import jakarta.ws.rs.core.MediaType
 
 /**
- * 个人中心（对齐 RuoYi SysProfileController）。
- * 头像上传/OSS、数据权限（DataPermissionHelper）与翻译字段随后续模块补充。
+ * 个人信息 业务处理
  */
 @SaCheckLogin
 @Path("/system/user/profile")
@@ -36,7 +37,7 @@ class SysProfileResource(
 ) {
 
     /**
-     * 获取当前登录用户的个人中心信息（用户信息、角色组、岗位组）。
+     * 获取当前登录用户的个人中心信息。
      */
     @GET
     fun profile(): R<ProfileVo> {
@@ -55,30 +56,36 @@ class SysProfileResource(
     @RepeatSubmit
     @Log(title = "个人信息", businessType = BusinessType.UPDATE)
     @PUT
-    fun updateProfile(profile: SysUserProfileBo): R<Void> {
-        validate(profile)
+    fun updateProfile(@Valid profile: SysUserProfileBo): R<Void> {
         val userId = LoginHelper.getUserId()!!
         val username = LoginHelper.getUsername()
-        if (StringUtils.isNotEmpty(profile.phoneNumber) && !userService.checkPhoneUnique(userId, profile.phoneNumber)) {
+        val user = SysUserBo(
+            userId = userId,
+            nickName = profile.nickName,
+            email = profile.email,
+            phoneNumber = profile.phoneNumber,
+            gender = profile.gender,
+            avatar = profile.avatar,
+        )
+        if (StringUtils.isNotEmpty(user.phoneNumber) && !userService.checkPhoneUnique(user)) {
             return R.fail<Void>("修改用户'$username'失败，手机号码已存在")
         }
-        if (StringUtils.isNotEmpty(profile.email) && !userService.checkEmailUnique(userId, profile.email)) {
+        if (StringUtils.isNotEmpty(user.email) && !userService.checkEmailUnique(user)) {
             return R.fail<Void>("修改用户'$username'失败，邮箱账号已存在")
         }
-        val rows = userService.updateUserProfile(userId, profile)
+        val rows = userService.updateUserProfile(user)
         return if (rows > 0) R.ok<Void>() else R.fail<Void>("修改个人信息异常，请联系管理员")
     }
 
     /**
-     * 修改当前登录用户的密码。
+     * 重置密码
      */
     @RepeatSubmit
     @ApiEncrypt
     @Log(title = "个人信息", businessType = BusinessType.UPDATE)
     @PUT
     @Path("/updatePwd")
-    fun updatePwd(bo: SysUserPasswordBo): R<Void> {
-        validate(bo)
+    fun updatePwd(@Valid bo: SysUserPasswordBo): R<Void> {
         val userId = LoginHelper.getUserId()!!
         val user = userService.selectUserById(userId)
             ?: return R.fail<Void>("没有权限访问用户数据!")
@@ -93,15 +100,8 @@ class SysProfileResource(
         return if (rows > 0) R.ok<Void>() else R.fail<Void>("修改密码异常，请联系管理员")
     }
 
-    private fun validate(target: Any) {
-        val violations = validator.validate(target)
-        if (violations.isNotEmpty()) {
-            throw ConstraintViolationException(violations)
-        }
-    }
-
     /**
-     * 个人中心信息（对齐 RuoYi ProfileVo record）。
+     * 用户个人信息
      */
     data class ProfileVo(
         val user: ProfileUserVo?,
@@ -110,7 +110,7 @@ class SysProfileResource(
     )
 
     /**
-     * 密码修改对象（对齐 RuoYi SysUserPasswordBo record）。
+     * 用户密码修改
      */
     class SysUserPasswordBo(
         @field:NotBlank(message = "旧密码不能为空")

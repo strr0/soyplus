@@ -4,14 +4,33 @@ import com.soy.common.core.utils.StringUtils
 import io.quarkus.runtime.annotations.RegisterForReflection
 
 /**
- * 路由显示信息（对齐 RuoYi MetaVo）。
+ * 路由显示信息
  */
 @RegisterForReflection
 data class MetaVo(
+    /**
+     * 设置该路由在侧边栏和面包屑中展示的名字
+     */
     var title: String? = null,
+
+    /**
+     * 设置该路由的图标，对应路径src/assets/icons/svg
+     */
     var icon: String? = null,
+
+    /**
+     * 设置为true，则不会被 <keep-alive>缓存
+     */
     var noCache: Boolean? = null,
+
+    /**
+     * 内链地址（http(s)://开头）
+     */
     var link: String? = null,
+
+    /**
+     * 激活菜单
+     */
     var activeMenu: String? = null,
 ) {
     companion object {

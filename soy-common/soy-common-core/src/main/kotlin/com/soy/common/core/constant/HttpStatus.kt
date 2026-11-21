@@ -1,7 +1,7 @@
 package com.soy.common.core.constant
 
 /**
- * 返回状态码（对齐 RuoYi-Vue-Plus HttpStatus）。
+ * 返回状态码
  */
 object HttpStatus {
 

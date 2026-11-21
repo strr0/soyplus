@@ -16,6 +16,8 @@ include(
     ":soy-admin",
     ":soy-api:soy-api-system",
     ":soy-common:soy-common-core",
+    ":soy-common:soy-common-json",
+    ":soy-common:soy-common-excel",
     ":soy-common:soy-common-log",
     ":soy-common:soy-common-mybatis",
     ":soy-common:soy-common-redis",

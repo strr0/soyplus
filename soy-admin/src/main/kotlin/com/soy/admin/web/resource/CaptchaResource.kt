@@ -22,9 +22,7 @@ import java.awt.Font
 import java.time.Duration
 
 /**
- * 验证码操作处理（对齐 RuoYi CaptchaController 的图片验证码部分）。
- *
- * 短信/邮箱验证码待后续阶段补充。
+ * 验证码操作处理
  */
 @SaIgnore
 @Path("/auth")

@@ -21,8 +21,7 @@ import jakarta.ws.rs.core.MediaType
 import org.jboss.logging.Logger
 
 /**
- * 认证控制器（对齐 RuoYi AuthController，仅密码登录与退出闭环）。
- * 注册、社交绑定与欢迎推送随后续模块补充。
+ * 认证控制器，提供登录、注册、社交绑定和退出能力。
  */
 @SaIgnore
 @Path("/auth")
