@@ -4,6 +4,8 @@ import cn.dev33.satoken.SaManager
 import cn.dev33.satoken.config.SaCookieConfig
 import cn.dev33.satoken.config.SaTokenConfig
 import cn.dev33.satoken.jwt.StpLogicJwtForSimple
+import cn.dev33.satoken.listener.SaTokenEventCenter
+import cn.dev33.satoken.listener.SaTokenListener
 import cn.dev33.satoken.stp.StpInterface
 import cn.dev33.satoken.stp.StpUtil
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -34,6 +36,9 @@ open class SaTokenSetup {
 
     @Inject
     lateinit var stpInterface: Instance<StpInterface>
+
+    @Inject
+    lateinit var tokenListeners: Instance<SaTokenListener>
 
     open fun onStart(@Observes event: StartupEvent) {
         val config = SaTokenConfig()
@@ -72,6 +77,11 @@ open class SaTokenSetup {
         SaManager.setSaJsonTemplate(SaJsonTemplateForJackson(objectMapper))
         if (stpInterface.isResolvable) {
             SaManager.setStpInterface(stpInterface.get())
+        }
+        tokenListeners.forEach { listener ->
+            if (!SaTokenEventCenter.hasListener(listener.javaClass)) {
+                SaTokenEventCenter.registerListener(listener)
+            }
         }
     }
 }

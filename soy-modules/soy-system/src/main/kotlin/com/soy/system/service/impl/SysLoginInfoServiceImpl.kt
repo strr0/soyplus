@@ -1,6 +1,7 @@
 package com.soy.system.service.impl
 
 import com.baomidou.mybatisplus.extension.kotlin.KtQueryWrapper
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.soy.common.core.domain.PageResult
 import com.soy.common.core.utils.StringUtils
@@ -12,12 +13,13 @@ import com.soy.system.domain.vo.SysLoginInfoVo
 import com.soy.system.mapper.SysLoginInfoMapper
 import com.soy.system.service.ISysClientService
 import com.soy.system.service.ISysLoginInfoService
+import jakarta.enterprise.context.ApplicationScoped
 import java.time.LocalDateTime
-import java.util.*
 
 /**
  * 系统访问日志情况信息 服务层处理
  */
+@ApplicationScoped
 class SysLoginInfoServiceImpl(
     private val loginInfoMapper: SysLoginInfoMapper,
     private val clientService: ISysClientService,
@@ -94,13 +96,12 @@ class SysLoginInfoServiceImpl(
      * 分页查询登录日志列表
      */
     override fun selectPageLoginInfoList(loginInfo: SysLoginInfoBo, pageQuery: PageQuery): PageResult<SysLoginInfoVo> {
-        return PageResult()
-//        val lqw: LambdaCrudChainWrapper<SysLoginInfo, SysLoginInfoVo> = buildQueryWrapper(loginInfo)
-//        if (StringUtils.isBlank(pageQuery.orderByColumn)) {
-//            lqw.orderByDesc(SysLoginInfo::infoId)
-//        }
-//        val page: Page<SysLoginInfoVo?> = loginInfoMapper.selectVoPage(pageQuery.build<SysLoginInfo>(), lqw)
-//        return PageResult.build<SysLoginInfoVo?>(page.getRecords(), page.getTotal())
+        val wrapper = buildQueryWrapper(loginInfo)
+        if (StringUtils.isBlank(pageQuery.orderByColumn)) {
+            wrapper.orderByDesc(SysLoginInfo::infoId)
+        }
+        val page: Page<SysLoginInfoVo> = loginInfoMapper.selectVoPage(pageQuery.build<SysLoginInfo>(), wrapper)
+        return PageResult.build(page.records, page.total)
     }
 
     /**
@@ -126,7 +127,7 @@ class SysLoginInfoServiceImpl(
      * 构造登录日志列表查询条件。
      */
     private fun buildQueryWrapper(loginInfo: SysLoginInfoBo): KtQueryWrapper<SysLoginInfo> {
-        val wrapper = KtQueryWrapper(SysLoginInfo())
+        val wrapper = KtQueryWrapper(SysLoginInfo::class.java)
             .like(StringUtils.isNotEmpty(loginInfo.ipaddr), SysLoginInfo::ipaddr, loginInfo.ipaddr)
             .eq(StringUtils.isNotEmpty(loginInfo.status), SysLoginInfo::status, loginInfo.status)
             .like(StringUtils.isNotEmpty(loginInfo.userName), SysLoginInfo::userName, loginInfo.userName)
@@ -139,13 +140,13 @@ class SysLoginInfoServiceImpl(
      * 批量删除系统登录日志
      */
     override fun deleteLoginInfoByIds(infoIds: Array<Long>): Int {
-        return loginInfoMapper.deleteByIds(Arrays.asList<Long?>(*infoIds))
+        return loginInfoMapper.deleteByIds(listOf(*infoIds))
     }
 
     /**
      * 清空系统登录日志
      */
     override fun cleanLoginInfo() {
-        loginInfoMapper.delete(KtQueryWrapper(SysLoginInfo()))
+        loginInfoMapper.delete(KtQueryWrapper(SysLoginInfo::class.java))
     }
 }

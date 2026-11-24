@@ -2,7 +2,7 @@ package com.soy.common.satoken.utils
 
 import cn.dev33.satoken.context.SaHolder
 import cn.dev33.satoken.context.model.SaRequest
-import cn.dev33.satoken.exception.NotLoginException
+import cn.dev33.satoken.exception.SaTokenException
 import cn.dev33.satoken.session.SaSession
 import cn.dev33.satoken.stp.StpUtil
 import cn.dev33.satoken.stp.parameter.SaLoginParameter
@@ -111,7 +111,7 @@ object LoginHelper {
         }
         val session = try {
             StpUtil.getTokenSessionByToken(token)
-        } catch (e: NotLoginException) {
+        } catch (e: SaTokenException) {
             return null
         }
         return getLoginUser(session)

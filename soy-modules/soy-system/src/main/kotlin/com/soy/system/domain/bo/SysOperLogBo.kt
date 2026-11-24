@@ -26,7 +26,7 @@ class SysOperLogBo(
     /**
      * 业务类型数组
      */
-    var businessTypes: Array<Int?>?,
+    var businessTypes: Array<Int>? = null,
 
     /**
      * 方法名称

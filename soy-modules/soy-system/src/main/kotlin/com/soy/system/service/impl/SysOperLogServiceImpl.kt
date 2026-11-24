@@ -1,6 +1,5 @@
 package com.soy.system.service.impl
 
-import cn.hutool.core.util.ArrayUtil
 import com.baomidou.mybatisplus.extension.kotlin.KtQueryWrapper
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -13,11 +12,13 @@ import com.soy.system.domain.bo.SysOperLogBo
 import com.soy.system.domain.vo.SysOperLogVo
 import com.soy.system.mapper.SysOperLogMapper
 import com.soy.system.service.ISysOperLogService
+import jakarta.enterprise.context.ApplicationScoped
 import java.time.LocalDateTime
 
 /**
  * 操作日志 服务层处理
  */
+@ApplicationScoped
 class SysOperLogServiceImpl(
     private val operLogMapper: SysOperLogMapper,
     private val objectMapper: ObjectMapper
@@ -54,18 +55,13 @@ class SysOperLogServiceImpl(
      * @return 包含业务类型、状态、操作人和时间区间的查询包装器
      */
     private fun buildQueryWrapper(operLog: SysOperLogBo): KtQueryWrapper<SysOperLog> {
-        val wrapper = KtQueryWrapper(SysOperLog())
+        val wrapper = KtQueryWrapper(SysOperLog::class.java)
             .like(StringUtils.isNotEmpty(operLog.operIp), SysOperLog::operIp, operLog.operIp)
             .like(StringUtils.isNotEmpty(operLog.title), SysOperLog::title, operLog.title)
             .eq(
                 operLog.businessType != null && operLog.businessType!! > 0,
                 SysOperLog::businessType, operLog.businessType
             )
-            .func({ f ->
-                if (ArrayUtil.isNotEmpty<Int?>(operLog.businessTypes)) {
-                    f.`in`(SysOperLog::businessType, listOf(operLog.businessTypes))
-                }
-            })
             .eq(operLog.status != null, SysOperLog::status, operLog.status)
             .like(StringUtils.isNotEmpty(operLog.operName), SysOperLog::operName, operLog.operName)
             .eq(operLog.userId != null, SysOperLog::userId, operLog.userId)
@@ -76,6 +72,9 @@ class SysOperLogServiceImpl(
             .like(StringUtils.isNotEmpty(operLog.os), SysOperLog::os, operLog.os)
             .ge(StringUtils.isNotEmpty(operLog.beginTime), SysOperLog::operTime, operLog.beginTime)
             .le(StringUtils.isNotEmpty(operLog.endTime), SysOperLog::operTime, operLog.endTime)
+        if (!operLog.businessTypes.isNullOrEmpty()) {
+            wrapper.`in`(SysOperLog::businessType, operLog.businessTypes!!.toList())
+        }
         return wrapper
     }
 

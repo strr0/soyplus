@@ -28,18 +28,24 @@ import com.soy.system.domain.bo.SysConfigBo
 import com.soy.system.domain.bo.SysDeptBo
 import com.soy.system.domain.bo.SysDictDataBo
 import com.soy.system.domain.bo.SysDictTypeBo
+import com.soy.system.domain.bo.SysLoginInfoBo
 import com.soy.system.domain.bo.SysNoticeBo
+import com.soy.system.domain.bo.SysOperLogBo
 import com.soy.system.domain.bo.SysPostBo
 import com.soy.system.domain.bo.SysUserProfileBo
+import com.soy.system.domain.vo.CacheListInfoVo
 import com.soy.system.domain.vo.MetaVo
 import com.soy.system.domain.vo.RouterVo
 import com.soy.system.domain.vo.SysConfigVo
 import com.soy.system.domain.vo.SysDeptVo
 import com.soy.system.domain.vo.SysDictDataVo
 import com.soy.system.domain.vo.SysDictTypeVo
+import com.soy.system.domain.vo.SysLoginInfoVo
 import com.soy.system.domain.vo.SysNoticeVo
+import com.soy.system.domain.vo.SysOperLogVo
 import com.soy.system.domain.vo.SysPostVo
 import com.soy.system.domain.vo.SysRoleVo
+import com.soy.system.domain.vo.SysUserOnlineVo
 import com.soy.system.domain.vo.SysUserVo
 import com.soy.system.domain.vo.UserInfoVo
 import com.soy.system.domain.vo.ProfileUserVo
@@ -60,6 +66,9 @@ import io.quarkus.runtime.annotations.RegisterForReflection
         SysDictData::class, SysDictTypeBo::class, SysDictDataBo::class, SysDictTypeVo::class, SysDictDataVo::class,
         SysPostBo::class, SysPostVo::class,
         SysNotice::class, SysNoticeBo::class, SysNoticeVo::class,
+        SysOperLogBo::class, SysOperLogVo::class,
+        SysLoginInfoBo::class, SysLoginInfoVo::class,
+        SysUserOnlineVo::class, CacheListInfoVo::class,
         SysDeptBo::class, SysDeptVo::class,
     ]
 )

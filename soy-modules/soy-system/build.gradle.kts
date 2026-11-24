@@ -6,9 +6,12 @@ plugins {
 val quarkusPlatformGroupId: String = providers.gradleProperty("quarkusPlatformGroupId").get()
 val quarkusPlatformArtifactId: String = providers.gradleProperty("quarkusPlatformArtifactId").get()
 val quarkusPlatformVersion: String = providers.gradleProperty("quarkusPlatformVersion").get()
+val hutoolVersion: String = providers.gradleProperty("hutoolVersion").get()
 
 dependencies {
     implementation(enforcedPlatform("${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}"))
+    api(enforcedPlatform("cn.hutool:hutool-bom:$hutoolVersion"))
+    implementation("cn.hutool:hutool-http")
     implementation(project(":soy-api:soy-api-system"))
     implementation(project(":soy-common:soy-common-excel"))
     implementation(project(":soy-common:soy-common-log"))
