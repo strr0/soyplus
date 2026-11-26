@@ -125,7 +125,7 @@ class SysUserResource(
     @Throws(Exception::class)
     fun importData(
         @RestForm("file") file: InputStream,
-        @RestForm("updateSupport") updateSupport: Boolean,
+        @QueryParam("updateSupport") updateSupport: Boolean,
     ): R<Void> {
         file.use {
             val result: ExcelResult<SysUserImportVo> =
@@ -166,24 +166,33 @@ class SysUserResource(
      */
     @SaCheckPermission("system:user:query")
     @GET
+    @Path("/")
+    fun getCreateInfo(): R<SysUserInfoVo> = R.ok(buildUserInfo(null))
+
+    @SaCheckPermission("system:user:query")
+    @GET
     @Path("/{userId}")
-    fun getInfo(@PathParam("userId") userId: Long): R<SysUserInfoVo> {
+    fun getInfo(@PathParam("userId") userId: Long): R<SysUserInfoVo> = R.ok(buildUserInfo(userId))
+
+    private fun buildUserInfo(userId: Long?): SysUserInfoVo {
         val userInfoVo = SysUserInfoVo()
-        userService.checkUserDataScope(userId)
-        val sysUser = userService.selectUserById(userId)
-        userInfoVo.user = sysUser
-        userInfoVo.roleIds = roleService.selectRoleListByUserId(userId)
-        val deptId = sysUser?.deptId
-        if (deptId != null) {
-            val postBo = SysPostBo(deptId = deptId)
-            userInfoVo.posts = postService.selectPostList(postBo)
-            userInfoVo.postIds = postService.selectPostListByUserId(userId)
+        if (userId != null) {
+            userService.checkUserDataScope(userId)
+            val sysUser = userService.selectUserById(userId)
+            userInfoVo.user = sysUser
+            userInfoVo.roleIds = roleService.selectRoleListByUserId(userId)
+            val deptId = sysUser?.deptId
+            if (deptId != null) {
+                val postBo = SysPostBo(deptId = deptId)
+                userInfoVo.posts = postService.selectPostList(postBo)
+                userInfoVo.postIds = postService.selectPostListByUserId(userId)
+            }
         }
         val roleBo: SysRoleBo = SysRoleBo()
         roleBo.status = SystemConstants.NORMAL
         val roles: List<SysRoleVo> = roleService.selectRoleList(roleBo)
         userInfoVo.roles = if (LoginHelper.isSuperAdmin(userId)) roles else roles.filter { r: SysRoleVo -> !r.isSuperAdmin() }
-        return R.ok(userInfoVo)
+        return userInfoVo
     }
 
     /**

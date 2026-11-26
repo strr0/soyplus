@@ -18,6 +18,7 @@ import jakarta.interceptor.Interceptor
 import jakarta.interceptor.InvocationContext
 import jakarta.ws.rs.core.HttpHeaders
 import jakarta.ws.rs.core.Request
+import jakarta.ws.rs.core.Response
 import jakarta.ws.rs.core.SecurityContext
 import jakarta.ws.rs.core.UriInfo
 import org.jboss.logging.Logger
@@ -93,7 +94,11 @@ open class LogInterceptor {
             setRequestValue(ctx, event, log.excludeParamNames)
         }
         if (log.isSaveResponseData && result != null) {
-            event.jsonResult = limit(MAPPER.writeValueAsString(result), MAX_CONTENT_LENGTH)
+            event.jsonResult = if (result is Response) {
+                """{"status":${result.status}}"""
+            } else {
+                limit(MAPPER.writeValueAsString(result), MAX_CONTENT_LENGTH)
+            }
         }
         operLogEvents.fireAsync(event)
     }
