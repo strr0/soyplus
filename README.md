@@ -8,9 +8,10 @@
 - System management: users, roles, menus, departments, posts, dictionaries, parameters and notices.
 - Audit and monitoring: operation logs, login logs, online sessions and Redis cache information/key listing.
 - Real-time messaging: RuoYi-compatible SSE/WebSocket endpoints, Redis distributed publish/subscribe, duplicate-token replacement, heartbeat/timeout handling and message-box integration.
+- Object storage: AWS S3-compatible upload/download/delete and GET/PUT presigning, MinIO support, default/explicit buckets, configuration hot reload and RuoYi OSS/config APIs.
 - Infrastructure: MyBatis-Plus type-safe queries, RuoYi-compatible annotation/aspect data permissions, Redisson, asynchronous audit persistence, XSS filtering, repeat-submit protection, rate limiting and Excel import/export.
 
-Workflow, code generation, OSS and the other deferred RuoYi modules are not included yet. See [the RuoYi differences](docs/ruoyi-differences.md) for exact boundaries.
+Workflow, code generation and the other deferred RuoYi modules are not included yet. See [the RuoYi differences](docs/ruoyi-differences.md) for exact boundaries.
 
 ## Technology
 
@@ -22,6 +23,7 @@ Workflow, code generation, OSS and the other deferred RuoYi modules are not incl
 | Cache / session | Redis 6+, Redisson 4.8.0 |
 | Authentication | Sa-Token 1.46.0, JWT simple mode |
 | Messaging | Jakarta SSE / WebSocket, Mutiny, Redis topic `global:message` |
+| Object storage | AWS SDK for Java 2.x, S3AsyncClient/S3TransferManager/S3Presigner |
 | Excel | fesod-sheet 2.1.0-incubating |
 
 ## Source layout
@@ -35,6 +37,7 @@ soy-common/
 ├── soy-common-excel/              # fesod import/export support
 ├── soy-common-log/                # @Log and asynchronous audit events
 ├── soy-common-mybatis/            # MyBatis-Plus base entities, wrappers and interceptors
+├── soy-common-oss/                # AWS S3-compatible clients, presigning and OssFactory
 ├── soy-common-push/               # SSE/WebSocket sessions, Redis pub/sub and PushHelper
 ├── soy-common-redis/              # Redisson-based cache utilities
 ├── soy-common-web/                # REST filters, encryption, XSS, rate limit and exception mappers
@@ -115,6 +118,28 @@ PushHelper.publishAll(PushPayloadDTO.of(message = "系统广播"))
 
 `SysMessageServiceImpl` stores eligible message/notice payloads in the RuoYi message tables before publishing them. The current-user message box remains available at `GET /resource/message/box`.
 
+## Object storage
+
+`soy-common-oss` uses the AWS SDK v2 S3 API and works with S3-compatible services including MinIO. Configure a provider through **System Management → OSS Configuration** or the existing `/resource/oss/config` APIs, and mark one configuration as default. Startup loads `sys_oss_config` into Redis; after a configuration transaction commits, cache eviction and client closure finish synchronously before the mutation response returns, and the client is recreated lazily on the next call.
+
+The existing frontend contracts remain available:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/resource/oss/list` | Paginated file list, including nested create-time filters |
+| GET | `/resource/oss/listByIds/{ossIds}` | URL lookup by comma-separated IDs |
+| POST | `/resource/oss/upload` | Multipart file upload; optional JSON `ossExt` form field (query fallback retained) |
+| GET | `/resource/oss/download/{ossId}` | Authenticated download with RuoYi headers |
+| DELETE | `/resource/oss/{ossIds}` | Delete storage objects and database records |
+| GET | `/resource/oss/config/{ossConfigId}` | Configuration detail |
+| GET | `/resource/oss/config/list` | Paginated configuration list |
+| POST | `/resource/oss/config` | Add configuration |
+| PUT | `/resource/oss/config` | Update configuration |
+| PUT | `/resource/oss/config/changeStatus` | Set the default configuration |
+| DELETE | `/resource/oss/config/{ossConfigIds}` | Delete configurations |
+
+Private-bucket object lists and upload results return presigned GET URLs valid for 120 seconds. `OssFactory.instance()` selects the default configuration; `OssFactory.instance(configKey)` selects an explicit configuration. `OssClient` also exposes explicit-bucket operations, upload/download/delete and GET/PUT presigning. For MinIO, set the endpoint to the S3 API address, use path-style access and supply credentials with permission to the configured bucket. See [deployment](docs/deployment.md#6-对象存储配置) for the acceptance checklist.
+
 ## Develop
 
 ```bash
@@ -140,7 +165,9 @@ Tests require the initialized MySQL schema and a running Redis instance. The tes
 ./gradlew :soy-admin:build
 ```
 
-Verification snapshot (2026-11-27): 41 JVM test suites / 289 tests passed, with no failures, errors or skips. This includes six push session-manager unit tests and real SSE/WebSocket integration tests for authentication, Redis delivery, explicit SSE disconnect, ping/pong and missing-token rejection. The separate `plus-ui` 6.1.0 client passed browser CRUD for the implemented system-management aggregates and user import/export; role permission-tree mutation, a real `test1` browser login and browser-side SSE/WebSocket consumption remain unexercised.
+Verification snapshot (2026-11-27): the push-module baseline was 41 JVM test suites / 289 tests passed, with no failures, errors or skips. The subsequent OSS migration adds 11 passing unit/local-S3-protocol tests covering URL construction, configuration conversion, upload/download/delete, streams, metadata, explicit buckets and GET/PUT presigning. `soy-system` compilation and the Quarkus JVM package build pass. The full admin regression was attempted after OSS startup initialization but stopped after repeated Redisson `RedisConnectionException` failures against the unavailable local Redis service. Real MinIO, browser OSS/configuration flows and native execution remain unexercised.
+
+The separate `plus-ui` 6.1.0 client previously passed browser CRUD for the implemented system-management aggregates and user import/export; role permission-tree mutation, a real `test1` browser login and browser-side SSE/WebSocket consumption remain unexercised.
 
 The JVM distribution is generated at:
 

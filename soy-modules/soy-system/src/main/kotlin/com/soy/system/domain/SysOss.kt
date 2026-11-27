@@ -3,10 +3,12 @@ package com.soy.system.domain
 import com.baomidou.mybatisplus.annotation.TableId
 import com.baomidou.mybatisplus.annotation.TableName
 import com.soy.common.mybatis.core.domain.BaseEntity
+import io.quarkus.runtime.annotations.RegisterForReflection
 
 /**
  * OSS对象存储对象
  */
+@RegisterForReflection
 @TableName("sys_oss")
 class SysOss(
     /**

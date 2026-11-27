@@ -3,9 +3,9 @@ package com.soy.system.resource
 import cn.dev33.satoken.annotation.SaCheckPermission
 import com.soy.common.core.domain.PageResult
 import com.soy.common.core.domain.R
+import com.soy.common.core.utils.StringUtils
 import com.soy.common.core.validate.AddGroup
 import com.soy.common.core.validate.EditGroup
-import com.soy.common.core.validate.QueryGroup
 import com.soy.common.log.annotation.Log
 import com.soy.common.log.enums.BusinessType
 import com.soy.common.mybatis.core.page.PageQuery
@@ -17,6 +17,7 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.groups.ConvertGroup
+import jakarta.ws.rs.BeanParam
 import jakarta.ws.rs.DELETE
 import jakarta.ws.rs.GET
 import jakarta.ws.rs.POST
@@ -24,6 +25,7 @@ import jakarta.ws.rs.PUT
 import jakarta.ws.rs.Path
 import jakarta.ws.rs.PathParam
 import jakarta.ws.rs.Produces
+import jakarta.ws.rs.QueryParam
 import jakarta.ws.rs.core.MediaType
 
 /**
@@ -42,9 +44,12 @@ class SysOssConfigResource(
     @GET
     @Path("/list")
     fun list(
-        @Valid @ConvertGroup(to = QueryGroup::class) bo: SysOssConfigBo,
-        pageQuery: PageQuery
+        @QueryParam("configKey") configKey: String?,
+        @QueryParam("bucketName") bucketName: String?,
+        @QueryParam("status") status: String?,
+        @BeanParam pageQuery: PageQuery,
     ): R<PageResult<SysOssConfigVo>> {
+        val bo = SysOssConfigBo(configKey = configKey, bucketName = bucketName, status = status)
         return R.ok(ossConfigService.queryPageList(bo, pageQuery))
     }
 
@@ -87,9 +92,8 @@ class SysOssConfigResource(
     @Log(title = "对象存储配置", businessType = BusinessType.DELETE)
     @DELETE
     @Path("/{ossConfigIds}")
-    fun remove(@NotEmpty(message = "主键不能为空") @PathParam("ossConfigIds") ossConfigIds: Array<Long>): R<Void> {
-        return toAjax(ossConfigService.deleteWithValidByIds(ossConfigIds.toList(), true))
-    }
+    fun remove(@NotEmpty(message = "主键不能为空") @PathParam("ossConfigIds") ossConfigIds: String): R<Void> =
+        toAjax(ossConfigService.deleteWithValidByIds(StringUtils.splitTo(ossConfigIds) { (it as String).toLong() }, true))
 
     /**
      * 切换对象存储配置启用状态，并同步更新当前生效配置。

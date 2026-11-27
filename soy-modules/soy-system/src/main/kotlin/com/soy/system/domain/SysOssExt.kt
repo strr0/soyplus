@@ -1,10 +1,12 @@
 package com.soy.system.domain
 
+import io.quarkus.runtime.annotations.RegisterForReflection
 import java.io.Serializable
 
 /**
  * 附件扩展字段对象（存储在 SysOss.ext1 的 JSON 字符串中）
  */
+@RegisterForReflection
 class SysOssExt(
     /**
      * 所属业务类型（如 avatar、report、contract）

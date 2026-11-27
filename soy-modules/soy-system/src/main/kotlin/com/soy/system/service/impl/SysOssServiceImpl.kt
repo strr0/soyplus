@@ -1,22 +1,33 @@
 package com.soy.system.service.impl
 
-import cn.hutool.core.util.ObjectUtil
 import com.baomidou.mybatisplus.extension.kotlin.KtQueryWrapper
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page
 import com.soy.common.core.constant.CacheNames
 import com.soy.common.core.domain.PageResult
+import com.soy.common.core.exception.ServiceException
 import com.soy.common.core.utils.StringUtils
+import com.soy.common.json.utils.JsonUtils
 import com.soy.common.mybatis.core.page.PageQuery
+import com.soy.common.oss.enums.AccessPolicy
+import com.soy.common.oss.factory.OssFactory
+import com.soy.common.oss.model.Options
 import com.soy.system.api.OssService
 import com.soy.system.api.domain.OssDTO
 import com.soy.system.domain.SysOss
+import com.soy.system.domain.SysOssExt
 import com.soy.system.domain.bo.SysOssBo
 import com.soy.system.domain.vo.SysOssVo
 import com.soy.system.mapper.SysOssMapper
 import com.soy.system.service.ISysOssService
+import com.soy.system.service.OssDownload
 import io.quarkus.cache.CacheResult
 import jakarta.enterprise.context.ApplicationScoped
-import java.util.function.Supplier
+import java.io.File
+import java.io.InputStream
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.time.Duration
+import java.util.concurrent.Executors
 
 /**
  * 文件上传 服务层实现
@@ -30,98 +41,51 @@ class SysOssServiceImpl(
      * 查询OSS对象存储列表
      */
     override fun queryPageList(bo: SysOssBo, pageQuery: PageQuery): PageResult<SysOssVo> {
-        val lqw: KtQueryWrapper<SysOss> = buildQueryWrapper(bo)
-        val result: Page<SysOssVo> = ossMapper.selectVoPage(pageQuery.build<SysOss>(), lqw)
-        val filterResult: List<SysOssVo> = result.getRecords().map { oss: SysOssVo -> this.matchingUrl(oss) }
-        result.setRecords(filterResult)
-        return PageResult.build<SysOssVo>(result.getRecords(), result.getTotal())
+        val result: Page<SysOssVo> = ossMapper.selectVoPage(pageQuery.build<SysOss>(), buildQueryWrapper(bo))
+        result.records = result.records.map { matchingUrl(it) }
+        return PageResult.build(result.records, result.total)
     }
 
     /**
      * 根据一组 ossIds 获取对应的 SysOssVo 列表
      */
     override fun listByIds(ossIds: List<Long>): List<SysOssVo> {
-        val ossService: SysOssServiceImpl = this
-//        val ossService: SysOssServiceImpl = SpringUtils.getAopProxy(this)
-        val suppliers: List<Supplier<SysOssVo?>> = ossIds.stream().map<Supplier<SysOssVo?>> { id: Long? ->
-            Supplier {
-                val vo: SysOssVo? = ossService.getById(id!!)
-                if (ObjectUtil.isNotNull(vo)) {
-                    try {
-                        return@Supplier this.matchingUrl(vo!!)
-                    } catch (ignored: Exception) {
-                        // 如果oss异常无法连接则将数据直接返回
-                        return@Supplier vo
+        if (ossIds.isEmpty()) return emptyList()
+        val executor = Executors.newVirtualThreadPerTaskExecutor()
+        return try {
+            executor.submit<List<SysOssVo>> {
+                ossIds.distinct().mapNotNull { id ->
+                    ossMapper.selectVoById(id)?.let { vo ->
+                        runCatching { matchingUrl(vo) }.getOrDefault(vo)
                     }
                 }
-                null
-            } as Supplier<SysOssVo?>
-        }.toList()
-        val list: MutableList<SysOssVo?> = mutableListOf()
-//        val list: MutableList<SysOssVo?> = ThreadUtils.virtualSubmitAll(suppliers)
-        list.removeAll(setOf<Any?>(null))
-        return list.filterNotNull()
+            }.get()
+        } finally {
+            executor.close()
+        }
     }
 
     /**
      * 根据一组 ossIds 获取对应文件的 URL 列表
      */
     override fun selectUrlByIds(ossIds: String): String {
-        return ""
-//        val ids: List<Long?> = StringUtils.splitTo(ossIds, Convert::toLong)
-//        val ossService: SysOssServiceImpl = SpringUtils.getAopProxy(this)
-//        val suppliers = ids.stream().map<Supplier<String?>?> { id: Long? ->
-//            Supplier {
-//                val vo: SysOssVo? = ossService.getById(id!!)
-//                if (ObjectUtil.isNotNull(vo)) {
-//                    try {
-//                        return@Supplier this.matchingUrl(vo).url
-//                    } catch (ignored: Exception) {
-//                        // 如果oss异常无法连接则将数据直接返回
-//                        return@Supplier vo.url
-//                    }
-//                }
-//                null
-//            } as Supplier<String?>
-//        }.toList()
-//        val list: MutableList<String?> = ThreadUtils.virtualSubmitAll(suppliers)
-//        list.removeAll(mutableSetOf<Any?>(null))
-//        return StringUtils.joinComma(list)
+        val ids = StringUtils.splitTo(ossIds) { (it as String).toLong() }
+        return listByIds(ids).mapNotNull { it.url }.joinToString(",")
     }
 
     /**
      * 根据逗号分隔的文件主键列表查询文件传输对象集合。
      */
-    override fun selectByIds(ossIds: String): List<OssDTO> {
-        return listOf()
-//        val ids: MutableList<Long?> = StringUtils.splitTo(ossIds, Convert::toLong)
-//        val ossService: Unit /* TODO: class org.jetbrains.kotlin.j2k.types.JKJavaNullPrimitiveType */? =
-//            SpringUtils.getAopProxy(this)
-//        val suppliers: MutableList<Supplier<OssDTO?>?> = ids.stream().map<Supplier<OssDTO?>?> { id: Long? ->
-//            Supplier {
-//                val vo: SysOssVo? = ossService.getById(id)
-//                if (ObjectUtil.isNotNull(vo)) {
-//                    try {
-//                        vo.url = this.matchingUrl(vo).url
-//                        return@Supplier BeanUtil.toBean<OssDTO?>(vo, OssDTO::class.java)
-//                    } catch (ignored: Exception) {
-//                        // 如果oss异常无法连接则将数据直接返回
-//                        return@Supplier BeanUtil.toBean<OssDTO?>(vo, OssDTO::class.java)
-//                    }
-//                }
-//                null
-//            } as Supplier<OssDTO?>
-//        }.toList()
-//        val list: MutableList<OssDTO?> = ThreadUtils.virtualSubmitAll(suppliers)
-//        list.removeAll(mutableSetOf<Any?>(null))
-//        return list
-    }
+    override fun selectByIds(ossIds: String): List<OssDTO> =
+        listByIds(StringUtils.splitTo(ossIds) { (it as String).toLong() }).map {
+            OssDTO(it.ossId, it.fileName, it.originalName, it.fileSuffix, it.url)
+        }
 
     /**
      * 构造 OSS 文件列表查询条件。
      */
-    private fun buildQueryWrapper(bo: SysOssBo): KtQueryWrapper<SysOss> {
-        val wrapper = KtQueryWrapper(SysOss())
+    private fun buildQueryWrapper(bo: SysOssBo): KtQueryWrapper<SysOss> =
+        KtQueryWrapper(SysOss())
             .like(StringUtils.isNotEmpty(bo.fileName), SysOss::fileName, bo.fileName)
             .like(StringUtils.isNotEmpty(bo.originalName), SysOss::originalName, bo.originalName)
             .eq(StringUtils.isNotEmpty(bo.fileSuffix), SysOss::fileSuffix, bo.fileSuffix)
@@ -131,137 +95,96 @@ class SysOssServiceImpl(
             .eq(bo.createBy != null, SysOss::createBy, bo.createBy)
             .eq(StringUtils.isNotEmpty(bo.service), SysOss::service, bo.service)
             .orderByAsc(SysOss::ossId)
-        return wrapper
-    }
 
     /**
      * 根据 ossId 从缓存或数据库中获取 SysOssVo 对象
      */
     @CacheResult(cacheName = CacheNames.SYS_OSS)
-    override fun getById(ossId: Long): SysOssVo? {
-        return ossMapper.selectVoById(ossId)
+    override fun getById(ossId: Long): SysOssVo? = ossMapper.selectVoById(ossId)
+
+    /**
+     * 上传 InputStream 到对象存储服务，并保存文件信息到数据库
+     */
+    override fun upload(input: InputStream, fileName: String, contentType: String?, size: Long, ossExt: SysOssExt?): SysOssVo {
+        if (size <= 0) throw ServiceException("上传文件不能为空")
+        val originalName = fileName.substringAfterLast('/').substringAfterLast('\\')
+        require(originalName.isNotBlank()) { "上传文件不能为空" }
+        val client = OssFactory.instance()
+        return try {
+            val result = client.upload(client.buildPathKey(originalName), input, size, Options.builder().apply { this.contentType = contentType })
+            val ext = (ossExt ?: SysOssExt()).apply {
+                fileSize = result.size
+                this.contentType = contentType
+            }
+            buildResultEntity(originalName, originalName.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }, client.clientId(), result, ext)
+        } catch (e: Exception) {
+            if (e is ServiceException) throw e
+            throw ServiceException(e.message ?: "文件上传失败")
+        }
     }
-
-
-    /**
-     * 文件下载方法，支持一次性下载完整文件
-     */
-//    override fun download(ossId: Long): ResponseEntity<ByteArray> {
-//        val sysOss: SysOssVo? = SpringUtils.getAopProxy(this).getById(ossId)
-//        if (ObjectUtil.isNull(sysOss)) {
-//            throw ServiceException("文件数据不存在!")
-//        }
-//        val percentEncodedFileName: String? = FileUtils.percentEncode(sysOss.originalName)
-//        return OssFactory.instance(sysOss.service)
-//            .download(sysOss.fileName, { result, inputStream ->
-//                // 尝试解析媒体类型，如果解析失败，则使用 application/octet-stream
-//                var mediaType: MediaType?
-//                try {
-//                    mediaType = MediaType.parseMediaType(result.contentType())
-//                } catch (e: Exception) {
-//                    mediaType = MediaType.APPLICATION_OCTET_STREAM
-//                }
-//                ResponseEntity.ok()
-//                    .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Disposition,download-filename")
-//                    .header(
-//                        HttpHeaders.CONTENT_DISPOSITION,
-//                        "attachment; filename=%s;filename*=utf-8''%s".formatted(
-//                            percentEncodedFileName,
-//                            percentEncodedFileName
-//                        )
-//                    )
-//                    .header("download-filename", percentEncodedFileName)
-//                    .contentType(mediaType)
-//                    .contentLength(result.size())
-//                    .body(IoUtil.readBytes(inputStream))
-//            })
-//    }
-
-    /**
-     * 上传 MultipartFile 到对象存储服务，并保存文件信息到数据库
-     */
-//    override fun upload(file: MultipartFile, ossExt: SysOssExt): SysOssVo {
-//        var ossExt: SysOssExt? = ossExt
-//        if (ObjectUtil.isNull(file) || file.isEmpty()) {
-//            throw ServiceException("上传文件不能为空")
-//        }
-//        val originalfileName: String = file.getOriginalFilename()
-//        val suffix: String? =
-//            StringUtils.substring(originalfileName, originalfileName.lastIndexOf("."), originalfileName.length)
-//        val instance: OssClient = OssFactory.instance()
-//        val pathKey: String? = instance.buildPathKey(originalfileName)
-//        try {
-//            file.getInputStream().use { inputStream ->
-//                val result: PutObjectResult = instance.upload(
-//                    pathKey,
-//                    inputStream,
-//                    file.getSize(),
-//                    Options.builder().setContentType(file.getContentType())
-//                )
-//                ossExt = if (ossExt == null) SysOssExt() else ossExt
-//                ossExt.fileSize = file.getSize()
-//                ossExt.contentType = file.getContentType()
-//                // 保存文件信息
-//                return buildResultEntity(originalfileName, suffix, instance.clientId(), result, ossExt)
-//            }
-//        } catch (e: IOException) {
-//            throw ServiceException(e.message)
-//        }
-//    }
 
     /**
      * 上传文件到对象存储服务，并保存文件信息到数据库
      */
-//    override fun upload(file: File, ossExt: SysOssExt): SysOssVo {
-//        if (ObjectUtil.isNull(file) || !file!!.isFile() || file.length() <= 0) {
-//            throw ServiceException("上传文件不能为空")
-//        }
-//        val originalfileName = file.getName()
-//        val suffix: String? =
-//            StringUtils.substring(originalfileName, originalfileName.lastIndexOf("."), originalfileName.length)
-//        val instance: OssClient = OssFactory.instance()
-//        val pathKey: String? = instance.buildPathKey(originalfileName)
-//        val result: PutObjectResult =
-//            instance.upload(pathKey, file, Options.builder().setContentType(FileUtils.getMimeType(file.toPath())))
-//        val ext1: SysOssExt = if (ossExt == null) SysOssExt() else ossExt
-//        ext1.fileSize = result.size()
-//        // 保存文件信息
-//        return buildResultEntity(originalfileName, suffix, instance.clientId(), result, ext1)
-//    }
+    override fun upload(file: File, ossExt: SysOssExt?): SysOssVo {
+        require(file.isFile && file.length() > 0) { "上传文件不能为空" }
+        return file.inputStream().use {
+            upload(it, file.name, java.nio.file.Files.probeContentType(file.toPath()), file.length(), ossExt)
+        }
+    }
 
     /**
      * 组装上传结果并持久化文件元数据。
      */
-//    private fun buildResultEntity(
-//        originalfileName: String,
-//        suffix: String?,
-//        configKey: String?,
-//        result: PutObjectResult,
-//        ext1: SysOssExt
-//    ): SysOssVo {
-//        val oss: SysOss = SysOss()
-//        oss.url = result.url()
-//        oss.fileSuffix = suffix
-//        oss.fileName = result.key()
-//        oss.originalName = originalfileName
-//        oss.service = configKey
-//        oss.ext1 = JsonUtils.toJsonString(ext1)
-//        ossMapper.insert(oss)
-//        val sysOssVo: SysOssVo = MapstructUtils.convert(oss, SysOssVo::class.java)
-//        return this.matchingUrl(sysOssVo)
-//    }
+    private fun buildResultEntity(originalName: String, suffix: String, configKey: String, result: com.soy.common.oss.model.PutObjectResult, ext: SysOssExt): SysOssVo {
+        val oss = SysOss(
+            fileName = result.key,
+            originalName = originalName,
+            fileSuffix = suffix,
+            url = result.url,
+            service = configKey,
+            ext1 = JsonUtils.toJsonString(ext),
+        )
+        ossMapper.insert(oss)
+        return matchingUrl(
+            SysOssVo(
+                ossId = oss.ossId,
+                fileName = oss.fileName,
+                originalName = oss.originalName,
+                fileSuffix = oss.fileSuffix,
+                url = oss.url,
+                ext1 = oss.ext1,
+                service = oss.service,
+            )
+        )
+    }
+
+    /**
+     * 文件下载方法，支持一次性下载完整文件
+     */
+    override fun download(ossId: Long): OssDownload {
+        val oss = getById(ossId) ?: throw ServiceException("文件数据不存在!")
+        val client = OssFactory.instance(oss.service)
+        val contentType = runCatching {
+            JsonUtils.parseObject(oss.ext1, SysOssExt::class.java)?.contentType
+        }.getOrNull()
+        return client.download(oss.fileName!!) { result, input ->
+            OssDownload(
+                oss.originalName ?: oss.fileName!!,
+                contentType ?: result.contentType ?: "application/octet-stream",
+                result.size,
+                input.readBytes(),
+            )
+        }
+    }
 
     /**
      * 删除OSS对象存储
      */
     override fun deleteWithValidByIds(ids: List<Long>, isValid: Boolean): Boolean {
-        if (isValid) {
-            // 做一些业务上的校验,判断是否需要校验
-        }
-        val list: MutableList<SysOss> = ossMapper.selectByIds(ids)
-        for (sysOss in list) {
-//            OssFactory.instance(sysOss.service).delete(sysOss.fileName)
-        }
+        if (ids.isEmpty()) return false
+        val list = ossMapper.selectByIds(ids)
+        list.forEach { OssFactory.instance(it.service).delete(it.fileName!!) }
         return ossMapper.deleteByIds(ids) > 0
     }
 
@@ -269,16 +192,14 @@ class SysOssServiceImpl(
      * 桶类型为 private 的URL 修改为临时URL时长为120s
      */
     private fun matchingUrl(oss: SysOssVo): SysOssVo {
-        return SysOssVo()
-//        val instance: OssClient = OssFactory.instance(oss.service)
-//        // 仅修改桶类型为 private 的URL，临时URL时长为120s
-//        if (instance.verifyConfig({ config ->
-//                AccessPolicy.PRIVATE.equals(
-//                    config.accessControlPolicyConfig().accessPolicy()
-//                )
-//            })) {
-//            oss.url = instance.presignGetUrl(oss.fileName, Duration.ofSeconds(120))
-//        }
-//        return oss
+        val client = OssFactory.instance(oss.service)
+        if (client.verifyConfig { it.accessControlPolicyConfig.policy() == AccessPolicy.PRIVATE }) {
+            oss.url = client.presignGetUrl(oss.fileName!!, Duration.ofSeconds(120))
+        }
+        return oss
+    }
+
+    companion object {
+        fun encodeFileName(fileName: String): String = URLEncoder.encode(fileName, StandardCharsets.UTF_8)
     }
 }

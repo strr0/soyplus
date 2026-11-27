@@ -13,10 +13,11 @@ soy-admin
 │   ├── soy-common/soy-common-excel → json → core
 │   ├── soy-common/soy-common-log → core, satoken
 │   ├── soy-common/soy-common-mybatis → core, satoken
+│   ├── soy-common/soy-common-oss → core, json, redis
 │   ├── soy-common/soy-common-push → api-system, core, json, redis, satoken
 │   └── soy-common/soy-common-redis → core, satoken
 ├── soy-common/soy-common-satoken → soy-api-system, core
-└── soy-common/soy-common-{core,json,excel,log,mybatis,push,redis,web,satoken}
+└── soy-common/soy-common-{core,json,excel,log,mybatis,oss,push,redis,web,satoken}
 ```
 
 `soy-api-system` contains shared system contracts used by Sa-Token and the system module. It is not a second application. All packages begin with `com.soy`; RuoYi business concepts and frontend-facing resource names are retained.
@@ -84,10 +85,18 @@ The SSE and WebSocket managers maintain a concurrent user/token connection regis
 
 The shared `/resource/message` route must remain constant because Jakarta endpoint/resource annotations require compile-time values. Changing `message.path` therefore fails startup rather than silently producing an unreachable connection. The push library is explicitly registered with `quarkus.index-dependency` in `soy-admin` so its REST resource and CDI beans are discovered.
 
+## Object storage
+
+`soy-common-oss` wraps AWS SDK v2 `S3AsyncClient`, `S3TransferManager` and `S3Presigner` behind the RuoYi-style `OssClient` API. Operations cover file/path/channel/stream/byte-array uploads, corresponding download targets, deletion and GET/PUT presigning. Methods without an explicit bucket use the client's configured bucket; `bucket*` methods target another bucket. Generated keys combine the configured prefix, optional business prefix, `yyyy/MM/dd`, UUID and the original suffix.
+
+`OssFactory` reads each configuration from `CacheUtils` under `CacheNames.SYS_OSS_CONFIG` and caches clients by `configKey`. A cached client is reused only while its normalized configuration still matches; otherwise it is closed and recreated under a per-key lock. `OssConfigStartup` invokes configuration initialization on `StartupEvent`. Configuration mutations invoke `OssConfigChangeListener` directly; when a transaction is active, Jakarta transaction synchronization delays the refresh until after commit, so rollback cannot publish an uncommitted default and a successful response cannot race asynchronous cache/client updates. `SysOssServiceImpl` persists upload metadata in RuoYi's `sys_oss` table and uses `sys_oss_config` as the credential/endpoint source. Private configurations replace returned object URLs with 120-second presigned GET URLs. `SysOssResource` retains the existing list, upload, download, ID lookup and deletion paths, including multipart `file`, optional `ossExt`, comma-separated IDs and nested create-time query parameters. Configuration CRUD and default-status changes remain under `/resource/oss/config`.
+
+The OSS library and system OSS models are explicitly indexed/registered for Quarkus discovery and native reflection. Local tests use an HTTP S3-compatible protocol fixture; they do not substitute for a real MinIO interoperability or native-image run.
+
 ## Native image
 
 `soy-admin` owns `NativeReflectionConfig`, which registers request/response models, Excel models and framework-facing types. Native compilation uses Quarkus container-build in CI, followed by a readiness-endpoint smoke test. JVM tests do not replace native validation; no native performance or memory baseline has been claimed.
 
 ## Delivery boundaries
 
-Frontend regression uses the separate `plus-ui` 6.1.0 source and a running JVM backend. The implemented parameter, dictionary, post, department, role, menu, notice and user aggregates passed browser CRUD sweeps on 2026-11-26; audit/monitor pages, user import/update/export, duplicate-submit rejection and invalid-token rejection were also exercised. Role permission-tree mutation and a real `test1` browser login were not exercised; permission-insufficient behavior is covered by JVM integration tests. Backend SSE/WebSocket integration is verified on 2026-11-27 with real connections and Redis delivery, but browser-side message consumption remains unexercised. Workflow, code generation, OSS and other deferred aggregates remain outside the implemented scope; see [RuoYi differences](ruoyi-differences.md) and [migration plan](migration-plan.md).
+Frontend regression uses the separate `plus-ui` 6.1.0 source and a running JVM backend. The implemented parameter, dictionary, post, department, role, menu, notice and user aggregates passed browser CRUD sweeps on 2026-11-26; audit/monitor pages, user import/update/export, duplicate-submit rejection and invalid-token rejection were also exercised. Role permission-tree mutation and a real `test1` browser login were not exercised; permission-insufficient behavior is covered by JVM integration tests. Backend SSE/WebSocket integration is verified on 2026-11-27 with real connections and Redis delivery, but browser-side message consumption remains unexercised. OSS has 11 passing unit/local-S3-protocol tests plus a successful Quarkus JVM package build on 2026-11-27; real MinIO interoperability, browser OSS/configuration flows and native OSS execution remain unverified. Workflow, code generation and other deferred aggregates remain outside the implemented scope; see [RuoYi differences](ruoyi-differences.md) and [migration plan](migration-plan.md).

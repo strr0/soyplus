@@ -12,14 +12,22 @@ import com.soy.common.core.exception.ServiceException
 import com.soy.common.core.utils.StringUtils
 import com.soy.common.json.utils.JsonUtils
 import com.soy.common.mybatis.core.page.PageQuery
+import com.soy.common.core.constant.CacheNames
+import com.soy.common.oss.constant.OssConstant
+import com.soy.common.redis.utils.CacheUtils
+import com.soy.common.redis.utils.RedisUtils
 import com.soy.system.domain.SysOssConfig
 import com.soy.system.domain.bo.SysOssConfigBo
 import com.soy.system.domain.vo.SysOssConfigVo
 import com.soy.system.event.OssConfigChangeEvent
+import com.soy.system.listener.OssConfigChangeListener
 import com.soy.system.mapper.SysOssConfigMapper
 import com.soy.system.service.ISysOssConfigService
-import io.vertx.core.eventbus.EventBus
 import jakarta.enterprise.context.ApplicationScoped
+import jakarta.transaction.Status
+import jakarta.transaction.Synchronization
+import jakarta.transaction.TransactionSynchronizationRegistry
+import jakarta.transaction.Transactional
 import org.slf4j.LoggerFactory
 
 /**
@@ -29,7 +37,8 @@ import org.slf4j.LoggerFactory
 class SysOssConfigServiceImpl(
     private val ossConfigMapper: SysOssConfigMapper,
     private val objectMapper: ObjectMapper,
-    private val eventBus: EventBus,
+    private val ossConfigChangeListener: OssConfigChangeListener,
+    private val transactionSynchronizationRegistry: TransactionSynchronizationRegistry,
 ) : ISysOssConfigService {
 
     /**
@@ -48,10 +57,10 @@ class SysOssConfigServiceImpl(
             for (config in list) {
                 val configKey: String? = config.configKey
                 if (SystemConstants.YES == config.status) {
-//                    RedisUtils.setCacheObject<String?>(OssConstant.DEFAULT_CONFIG_KEY, configKey)
+                    RedisUtils.setCacheObject(OssConstant.DEFAULT_CONFIG_KEY, configKey)
                     hasDefaultConfig = true
                 }
-//                CacheUtils.put(CacheNames.SYS_OSS_CONFIG, configKey, JsonUtils.toJsonString(config))
+                CacheUtils.put(CacheNames.SYS_OSS_CONFIG, configKey!!, JsonUtils.toJsonString(config))
             }
             if (!hasDefaultConfig) {
                 log.warn("OSS配置初始化未找到启用的默认配置")
@@ -103,7 +112,7 @@ class SysOssConfigServiceImpl(
         if (flag) {
             // 从数据库查询完整的数据做缓存
             config = ossConfigMapper.selectById(config.ossConfigId)
-            publishOssConfigSaved(config, null)
+            refreshOssConfigAfterSave(config, null)
         }
         return flag
     }
@@ -115,18 +124,20 @@ class SysOssConfigServiceImpl(
         var config: SysOssConfig = objectMapper.convertValue(bo, SysOssConfig::class.java)
         validEntityBeforeSave(config)
         val oldConfig: SysOssConfig = ossConfigMapper.selectById(config.ossConfigId)
-        val flag: Int = ossConfigMapper.update(KtUpdateWrapper(SysOssConfig())
-            .set(ObjectUtil.isNull(config.prefix), SysOssConfig::prefix, "")
-            .set(ObjectUtil.isNull(config.region), SysOssConfig::region, "")
-            .set(ObjectUtil.isNull(config.ext1), SysOssConfig::ext1, "")
-            .set(ObjectUtil.isNull(config.remark), SysOssConfig::remark, "")
-            .eq(SysOssConfig::ossConfigId, config.ossConfigId))
-        if (flag > 0) {
-            // 从数据库查询完整的数据做缓存
+        val flag = ossConfigMapper.update(
+            config,
+            KtUpdateWrapper(SysOssConfig())
+                .set(SysOssConfig::prefix, config.prefix ?: "")
+                .set(SysOssConfig::region, config.region ?: "")
+                .set(SysOssConfig::ext1, config.ext1 ?: "")
+                .set(SysOssConfig::remark, config.remark ?: "")
+                .eq(SysOssConfig::ossConfigId, config.ossConfigId)
+        ) > 0
+        if (flag) {
             config = ossConfigMapper.selectById(config.ossConfigId)
-            publishOssConfigSaved(config, oldConfig.configKey)
+            refreshOssConfigAfterSave(config, oldConfig.configKey)
         }
-        return flag > 0
+        return flag
     }
 
     /**
@@ -144,10 +155,8 @@ class SysOssConfigServiceImpl(
      * 删除对象存储配置并同步清理缓存。
      */
     override fun deleteWithValidByIds(ids: List<Long>, isValid: Boolean): Boolean {
-        if (isValid) {
-//            if (CollUtil.containsAny(ids, OssConstant.SYSTEM_DATA_IDS)) {
-//                throw ServiceException("系统内置, 不可删除!")
-//            }
+        if (isValid && ids.any { it in OssConstant.SYSTEM_DATA_IDS }) {
+            throw ServiceException("系统内置, 不可删除!")
         }
         val list: MutableList<SysOssConfig?> = CollUtil.newArrayList<SysOssConfig?>()
         for (configId in ids) {
@@ -159,7 +168,7 @@ class SysOssConfigServiceImpl(
         val flag = ossConfigMapper.deleteByIds(ids) > 0
         if (flag) {
             list.forEach { sysOssConfig: SysOssConfig? ->
-                eventBus.publish("refreshOssConfig", OssConfigChangeEvent.remove(sysOssConfig?.configKey!!))
+                refreshOssConfigAfterCommit(OssConfigChangeEvent.remove(sysOssConfig?.configKey!!))
             }
         }
         return flag
@@ -178,28 +187,47 @@ class SysOssConfigServiceImpl(
     /**
      * 启用禁用状态
      */
-//    @Transactional(rollbackFor = Exception::class)
+    @Transactional(rollbackOn = [Exception::class])
     override fun updateOssConfigStatus(bo: SysOssConfigBo): Int {
         val sysOssConfig: SysOssConfig = objectMapper.convertValue(bo, SysOssConfig::class.java)
-        var row: Int = ossConfigMapper.update(KtUpdateWrapper(SysOssConfig()).set(SysOssConfig::status, SystemConstants.NO))
+        var row = ossConfigMapper.update(KtUpdateWrapper(SysOssConfig()).set(SysOssConfig::status, SystemConstants.NO))
         row += ossConfigMapper.updateById(sysOssConfig)
         if (row > 0) {
-            eventBus.publish("refreshOssConfig", OssConfigChangeEvent.useDefault(sysOssConfig.configKey!!))
+            refreshOssConfigAfterCommit(OssConfigChangeEvent.useDefault(sysOssConfig.configKey!!))
         }
         return row
     }
 
     /**
-     * 发布 OSS 配置保存事件。
+     * 保存后同步刷新配置。
      */
-    private fun publishOssConfigSaved(config: SysOssConfig, oldConfigKey: String?) {
-        eventBus.publish("refreshOssConfig",
+    private fun refreshOssConfigAfterSave(config: SysOssConfig, oldConfigKey: String?) {
+        refreshOssConfigAfterCommit(
             OssConfigChangeEvent.save(
                 config.configKey!!,
                 oldConfigKey,
                 JsonUtils.toJsonString(config)
             )
         )
+    }
+
+    /**
+     * 事务提交后同步刷新配置，避免回滚后缓存指向未提交数据。
+     */
+    private fun refreshOssConfigAfterCommit(event: OssConfigChangeEvent) {
+        if (transactionSynchronizationRegistry.transactionKey == null) {
+            ossConfigChangeListener.refreshOssConfig(event)
+            return
+        }
+        transactionSynchronizationRegistry.registerInterposedSynchronization(object : Synchronization {
+            override fun beforeCompletion() = Unit
+
+            override fun afterCompletion(status: Int) {
+                if (status == Status.STATUS_COMMITTED) {
+                    ossConfigChangeListener.refreshOssConfig(event)
+                }
+            }
+        })
     }
 
     companion object {

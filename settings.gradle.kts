@@ -20,6 +20,7 @@ include(
     ":soy-common:soy-common-excel",
     ":soy-common:soy-common-log",
     ":soy-common:soy-common-mybatis",
+    ":soy-common:soy-common-oss",
     ":soy-common:soy-common-push",
     ":soy-common:soy-common-redis",
     ":soy-common:soy-common-web",

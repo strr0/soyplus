@@ -1,10 +1,12 @@
 package com.soy.system.domain.vo
 
+import io.quarkus.runtime.annotations.RegisterForReflection
 import java.time.LocalDateTime
 
 /**
  * OSS对象存储视图对象 sys_oss
  */
+@RegisterForReflection
 data class SysOssVo(
     /**
      * 对象存储主键
