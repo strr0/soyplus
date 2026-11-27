@@ -58,8 +58,12 @@ interface BaseMapperPlus<T : Any, V : Any> : BaseMapper<T> {
         selectVoPage(page, wrapper, currentVoClass())
 
     fun <C : Any> selectVoPage(page: IPage<T>, wrapper: Wrapper<T>, voClass: Class<C>): Page<C> {
+        val mpPage = page as? Page<T>
+        // Quarkus 分页插件的内部 COUNT 不经过 MyBatis 拦截器，显式计数才能应用数据权限。
+        val total = if (mpPage?.searchCount() == true) selectCount(wrapper) else page.total
+        mpPage?.setSearchCount(false)
         val list = selectList(page, wrapper)
-        val voPage = Page<C>(page.current, page.size, page.total)
+        val voPage = Page<C>(page.current, page.size, total)
         if (list.isNotEmpty()) {
             voPage.records = convertList(list, voClass)
         }

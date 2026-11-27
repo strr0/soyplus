@@ -7,7 +7,7 @@
 - Authentication: captcha, RSA+AES login requests, JWT bearer tokens, logout, password locking and personal profile.
 - System management: users, roles, menus, departments, posts, dictionaries, parameters and notices.
 - Audit and monitoring: operation logs, login logs, online sessions and Redis cache information/key listing.
-- Infrastructure: MyBatis-Plus type-safe queries, Redisson, asynchronous audit persistence, XSS filtering, repeat-submit protection, rate limiting and Excel import/export.
+- Infrastructure: MyBatis-Plus type-safe queries, RuoYi-compatible annotation/aspect data permissions, Redisson, asynchronous audit persistence, XSS filtering, repeat-submit protection, rate limiting and Excel import/export.
 
 Workflow, code generation, OSS, messaging and the other deferred RuoYi modules are not included yet. See [the RuoYi differences](docs/ruoyi-differences.md) for exact boundaries.
 
@@ -101,7 +101,7 @@ Tests require the initialized MySQL schema and a running Redis instance. The tes
 ./gradlew :soy-admin:build
 ```
 
-Verification snapshot (2026-11-26): 34 JVM test suites / 259 tests passed, with no failures, errors or skips. The separate `plus-ui` 6.1.0 client passed browser CRUD for the implemented system-management aggregates and user import/export; role permission-tree mutation and a real `test1` browser login remain unexercised.
+Verification snapshot (2026-11-26): 33 JVM test suites / 267 tests passed, with no failures, errors or skips. The separate `plus-ui` 6.1.0 client passed browser CRUD for the implemented system-management aggregates and user import/export; role permission-tree mutation and a real `test1` browser login remain unexercised.
 
 The JVM distribution is generated at:
 

@@ -74,7 +74,7 @@ class SysUserImportListener(isUpdateSupport: Boolean) : AnalysisEventListener<Sy
                 userService.checkUserAllowed(user.userId!!)
                 userService.checkUserDataScope(user.userId!!)
                 user.updateBy = operUserId
-                userService.updateUser(user)
+                userService.updateUserImport(user)
                 successNum++
                 successMsg.append(NL).append(successNum).append("、账号 ").append(user.userName).append(" 更新成功")
             } else {

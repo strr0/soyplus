@@ -14,7 +14,10 @@ import com.soy.common.core.constant.SystemConstants
 import com.soy.common.core.domain.PageResult
 import com.soy.common.core.exception.ServiceException
 import com.soy.common.core.utils.StringUtils
+import com.soy.common.mybatis.annotation.DataColumn
+import com.soy.common.mybatis.annotation.DataPermission
 import com.soy.common.mybatis.core.page.PageQuery
+import com.soy.common.mybatis.helper.DataPermissionHelper
 import com.soy.common.satoken.utils.LoginHelper
 import com.soy.system.api.RoleService
 import com.soy.system.api.model.LoginUser
@@ -30,6 +33,7 @@ import com.soy.system.mapper.SysRoleMapper
 import com.soy.system.mapper.SysRoleMenuMapper
 import com.soy.system.mapper.SysUserRoleMapper
 import com.soy.system.service.ISysRoleService
+import com.soy.system.service.ISysUserService
 import io.quarkus.cache.CacheInvalidateAll
 import io.vertx.core.eventbus.EventBus
 import jakarta.enterprise.context.ApplicationScoped
@@ -44,6 +48,7 @@ class SysRoleServiceImpl(
     private val roleMenuMapper: SysRoleMenuMapper,
     private val userRoleMapper: SysUserRoleMapper,
     private val roleDeptMapper: SysRoleDeptMapper,
+    private val userService: ISysUserService,
     private val objectMapper: ObjectMapper,
     private val eventBus: EventBus,
 ) : ISysRoleService, RoleService {
@@ -51,6 +56,10 @@ class SysRoleServiceImpl(
     /**
      * 分页查询角色列表
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun selectPageRoleList(role: SysRoleBo, pageQuery: PageQuery): PageResult<SysRoleVo> {
         val page: Page<SysRoleVo> =
             roleMapper.selectPageRoleList(pageQuery.build<SysRole>(), this.buildQueryWrapper(role))
@@ -63,6 +72,10 @@ class SysRoleServiceImpl(
      * @param role 角色信息
      * @return 角色数据集合信息
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun selectRoleList(role: SysRoleBo): List<SysRoleVo> {
         return roleMapper.selectRoleList(this.buildQueryWrapper(role))
     }
@@ -95,6 +108,10 @@ class SysRoleServiceImpl(
     /**
      * 根据用户ID查询角色列表(包含被授权状态)
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun selectRolesAuthByUserId(userId: Long): List<SysRoleVo> {
         val userRoles: List<SysRoleVo> = roleMapper.selectRolesByUserId(userId)
         val roles: List<SysRoleVo> = selectRoleAll()
@@ -125,6 +142,10 @@ class SysRoleServiceImpl(
     /**
      * 查询所有角色
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun selectRoleAll(): List<SysRoleVo> {
         return this.selectRoleList(SysRoleBo())
     }
@@ -140,6 +161,10 @@ class SysRoleServiceImpl(
     /**
      * 通过角色ID查询角色
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun selectRoleById(roleId: Long): SysRoleVo? {
         return roleMapper.selectRoleById(roleId)
     }
@@ -147,6 +172,10 @@ class SysRoleServiceImpl(
     /**
      * 通过角色ID串查询角色
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun selectRoleByIds(roleIds: List<Long>): List<SysRoleVo> {
         return roleMapper.selectRoleList(KtQueryWrapper(SysRole::class.java)
             .eq(SysRole::status, SystemConstants.NORMAL)
@@ -199,6 +228,10 @@ class SysRoleServiceImpl(
     /**
      * 校验角色是否有数据权限
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun checkRoleDataScope(roleId: Long) {
         if (ObjectUtil.isNull(roleId)) {
             return
@@ -209,6 +242,10 @@ class SysRoleServiceImpl(
     /**
      * 校验角色是否有数据权限
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun checkRoleDataScope(roleIds: List<Long>) {
         if (CollUtil.isEmpty(roleIds) || LoginHelper.isSuperAdmin()) {
             return
@@ -241,10 +278,16 @@ class SysRoleServiceImpl(
     /**
      * 修改角色基础信息（不更新菜单与数据权限）。
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     @Transactional
     override fun updateRoleBaseInfo(bo: SysRoleBo): Int {
         val roleId = bo.roleId!!
-        if (SystemConstants.DISABLE == bo.status && this.countUserRoleByRoleId(roleId) > 0) {
+        if (SystemConstants.DISABLE == bo.status &&
+            DataPermissionHelper.ignore { countUserRoleByRoleId(roleId) } > 0
+        ) {
             throw ServiceException("角色已分配，不能禁用!")
         }
         return roleMapper.update(
@@ -261,33 +304,50 @@ class SysRoleServiceImpl(
     /**
      * 修改角色权限信息（菜单权限 + 数据权限）。
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     @CacheInvalidateAll(cacheName = CacheNames.SYS_ROLE_CUSTOM)
     @Transactional
     override fun updateRolePermission(bo: SysRoleBo): Int {
         val roleId = bo.roleId!!
-        roleMapper.update(
+        val rows = roleMapper.update(
             KtUpdateWrapper(SysRole::class.java)
                 .set(bo.dataScope != null, SysRole::dataScope, bo.dataScope)
                 .set(bo.menuCheckStrictly != null, SysRole::menuCheckStrictly, bo.menuCheckStrictly)
                 .set(bo.deptCheckStrictly != null, SysRole::deptCheckStrictly, bo.deptCheckStrictly)
                 .eq(SysRole::roleId, roleId)
         )
-        roleMenuMapper.delete(KtQueryWrapper(SysRoleMenu::class.java).eq(SysRoleMenu::roleId, roleId))
-        insertRoleMenu(bo)
-        roleDeptMapper.delete(KtQueryWrapper(SysRoleDept::class.java).eq(SysRoleDept::roleId, roleId))
-        return insertRoleDept(bo)
+        if (rows == 0) {
+            throw ServiceException("没有权限访问角色数据！")
+        }
+        return DataPermissionHelper.ignore {
+            roleMenuMapper.delete(KtQueryWrapper(SysRoleMenu::class.java).eq(SysRoleMenu::roleId, roleId))
+            insertRoleMenu(bo)
+            roleDeptMapper.delete(KtQueryWrapper(SysRoleDept::class.java).eq(SysRoleDept::roleId, roleId))
+            insertRoleDept(bo)
+        }
     }
 
     /**
      * 修改角色状态
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun updateRoleStatus(roleId: Long, status: String): Int {
-        if (SystemConstants.DISABLE == status && this.countUserRoleByRoleId(roleId) > 0) {
+        if (SystemConstants.DISABLE == status && DataPermissionHelper.ignore { countUserRoleByRoleId(roleId) } > 0) {
             throw ServiceException("角色已分配，不能禁用!")
         }
-        return roleMapper.update(KtUpdateWrapper(SysRole::class.java)
+        val rows = roleMapper.update(KtUpdateWrapper(SysRole::class.java)
             .set(SysRole::status, status)
             .eq(SysRole::roleId, roleId))
+        if (rows == 0) {
+            throw ServiceException("没有权限访问角色数据！")
+        }
+        return rows
     }
 
 
@@ -332,91 +392,134 @@ class SysRoleServiceImpl(
     /**
      * 通过角色ID删除角色
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     @CacheInvalidateAll(cacheName = CacheNames.SYS_ROLE_CUSTOM)
     @Transactional
     override fun deleteRoleById(roleId: Long): Int {
-        // 删除角色与菜单关联
-        roleMenuMapper.delete(KtQueryWrapper(SysRoleMenu::class.java).eq(SysRoleMenu::roleId, roleId))
-        // 删除角色与部门关联
-        roleDeptMapper.delete(KtQueryWrapper(SysRoleDept::class.java).eq(SysRoleDept::roleId, roleId))
-        return roleMapper.deleteById(roleId)
+        val rows = roleMapper.deleteById(roleId)
+        if (rows == 0) {
+            throw ServiceException("没有权限访问角色数据！")
+        }
+        DataPermissionHelper.ignore {
+            roleMenuMapper.delete(KtQueryWrapper(SysRoleMenu::class.java).eq(SysRoleMenu::roleId, roleId))
+            roleDeptMapper.delete(KtQueryWrapper(SysRoleDept::class.java).eq(SysRoleDept::roleId, roleId))
+        }
+        return rows
     }
 
     /**
      * 批量删除角色信息
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     @CacheInvalidateAll(cacheName = CacheNames.SYS_ROLE_CUSTOM)
     @Transactional
     override fun deleteRoleByIds(roleIds: List<Long>): Int {
-        this.checkRoleDataScope(roleIds)
-        val roles: MutableList<SysRole> = roleMapper.selectByIds(roleIds)
+        val distinctRoleIds = roleIds.distinct()
+        this.checkRoleDataScope(distinctRoleIds)
+        val roles: MutableList<SysRole> = roleMapper.selectByIds(distinctRoleIds)
         for (role in roles) {
             checkRoleAllowed(BeanUtil.toBean<SysRoleBo>(role, SysRoleBo::class.java))
-            if (countUserRoleByRoleId(role.roleId!!) > 0) {
+            if (DataPermissionHelper.ignore { countUserRoleByRoleId(role.roleId!!) } > 0) {
                 throw ServiceException(String.format("%1\$s已分配，不能删除!", role.roleName))
             }
         }
-        // 删除角色与菜单关联
-        roleMenuMapper.delete(KtQueryWrapper(SysRoleMenu::class.java).`in`(SysRoleMenu::roleId, roleIds))
-        // 删除角色与部门关联
-        roleDeptMapper.delete(KtQueryWrapper(SysRoleDept::class.java).`in`(SysRoleDept::roleId, roleIds))
-        return roleMapper.deleteByIds(roleIds)
+        val rows = roleMapper.deleteByIds(distinctRoleIds)
+        if (rows != distinctRoleIds.size) {
+            throw ServiceException("没有权限访问部分角色数据！")
+        }
+        DataPermissionHelper.ignore {
+            roleMenuMapper.delete(KtQueryWrapper(SysRoleMenu::class.java).`in`(SysRoleMenu::roleId, distinctRoleIds))
+            roleDeptMapper.delete(KtQueryWrapper(SysRoleDept::class.java).`in`(SysRoleDept::roleId, distinctRoleIds))
+        }
+        return rows
     }
 
     /**
      * 取消授权用户角色
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
+    @Transactional
     override fun deleteAuthUser(userRole: SysUserRole): Int {
         if (LoginHelper.getUserId() == userRole.userId) {
             throw ServiceException("不允许修改当前用户角色!")
         }
-        val rows: Int = userRoleMapper.delete(KtQueryWrapper(SysUserRole::class.java)
-            .eq(SysUserRole::roleId, userRole.roleId)
-            .eq(SysUserRole::userId, userRole.userId))
-        if (rows > 0) {
-            eventBus.publish("cleanOnlineUser", OnlineUserCleanEvent.byUsers(listOf(userRole.userId!!)))
+        checkRoleDataScope(userRole.roleId!!)
+        userService.checkUserDataScope(userRole.userId!!)
+        return DataPermissionHelper.ignore {
+            val rows: Int = userRoleMapper.delete(KtQueryWrapper(SysUserRole::class.java)
+                .eq(SysUserRole::roleId, userRole.roleId)
+                .eq(SysUserRole::userId, userRole.userId))
+            if (rows > 0) {
+                eventBus.publish("cleanOnlineUser", OnlineUserCleanEvent.byUsers(listOf(userRole.userId!!)))
+            }
+            rows
         }
-        return rows
     }
 
     /**
      * 批量取消授权用户角色
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
+    @Transactional
     override fun deleteAuthUsers(roleId: Long, userIds: List<Long>): Int {
         if (userIds.contains(LoginHelper.getUserId())) {
             throw ServiceException("不允许修改当前用户角色!")
         }
-        val rows: Int = userRoleMapper.delete(KtQueryWrapper(SysUserRole::class.java)
-            .eq(SysUserRole::roleId, roleId)
-            .`in`(SysUserRole::userId, userIds))
-        if (rows > 0) {
-            eventBus.publish("cleanOnlineUser", OnlineUserCleanEvent.byUsers(userIds))
+        checkRoleDataScope(roleId)
+        userIds.forEach(userService::checkUserDataScope)
+        return DataPermissionHelper.ignore {
+            val rows: Int = userRoleMapper.delete(KtQueryWrapper(SysUserRole::class.java)
+                .eq(SysUserRole::roleId, roleId)
+                .`in`(SysUserRole::userId, userIds))
+            if (rows > 0) {
+                eventBus.publish("cleanOnlineUser", OnlineUserCleanEvent.byUsers(userIds))
+            }
+            rows
         }
-        return rows
     }
 
     /**
      * 批量选择授权用户角色
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["create_dept"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
+    @Transactional
     override fun insertAuthUsers(roleId: Long, userIds: List<Long>): Int {
-        // 新增用户与角色管理
-        var rows = 1
         if (userIds.contains(LoginHelper.getUserId())) {
             throw ServiceException("不允许修改当前用户角色!")
         }
-        val list: List<SysUserRole> = userIds.map { userId ->
-            val ur: SysUserRole = SysUserRole()
-            ur.userId = userId
-            ur.roleId = roleId
-            ur
+        checkRoleDataScope(roleId)
+        userIds.forEach(userService::checkUserDataScope)
+        return DataPermissionHelper.ignore {
+            var rows = 1
+            val list: List<SysUserRole> = userIds.map { userId ->
+                val ur: SysUserRole = SysUserRole()
+                ur.userId = userId
+                ur.roleId = roleId
+                ur
+            }
+            if (CollUtil.isNotEmpty(list)) {
+                rows = if (userRoleMapper.insertBatch(list)) list.size else 0
+            }
+            if (rows > 0) {
+                eventBus.publish("cleanOnlineUser", OnlineUserCleanEvent.byUsers(userIds))
+            }
+            rows
         }
-        if (CollUtil.isNotEmpty(list)) {
-            rows = if (userRoleMapper.insertBatch(list)) list!!.size else 0
-        }
-        if (rows > 0) {
-            eventBus.publish("cleanOnlineUser", OnlineUserCleanEvent.byUsers(userIds))
-        }
-        return rows
     }
 
     /**

@@ -103,6 +103,11 @@ interface ISysUserService {
     fun updateUser(user: SysUserBo): Int
 
     /**
+     * 修改用户导入信息（保留角色与岗位关联）
+     */
+    fun updateUserImport(user: SysUserBo): Int
+
+    /**
      * 用户授权角色
      */
     fun insertUserAuth(userId: Long, roleIds: Array<Long>)

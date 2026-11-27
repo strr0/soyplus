@@ -61,6 +61,16 @@ MySQL remains the source of truth. `soy-common-mybatis` supplies `BaseEntity`, b
 
 Redisson supplies cache primitives through `RedisUtils`. Redis also stores captcha state, password-error counters, configuration/dictionary caches, token sessions and RuoYi-compatible `online_tokens:{token}` records. Cache listeners keep session and audit metadata consistent across login, logout, replacement and forced logout.
 
+## Data permissions
+
+System-management services retain RuoYi's `@DataPermission` and `@DataColumn` annotations. A CDI interceptor establishes the permission metadata around the service invocation and restores the previous value in `finally`; a MyBatis interceptor then rewrites SELECT, UPDATE and DELETE statements. INSERT is not filtered. In Quarkus, effective annotations belong on CDI service implementation methods because MyBatis mapper interfaces are not normal-scoped CDI business proxies.
+
+`DataPermissionAccessFilter` resolves the endpoint's `@SaCheckPermission`/`@SaCheckRole` declarations into the current request context. `SysDataScopeServiceImpl` uses `LoginUser.dataScopeRoleMap` to select only roles relevant to that endpoint. It supports all six RuoYi scopes: all, custom departments, current department, current department and descendants, current user, and department descendants or current user. Super administrators and an ALL role bypass filtering. A constrained endpoint without a matching role, or a scope without its required SQL column, produces `1 = 0` rather than returning unfiltered data.
+
+SELECT combines multiple role scopes with OR; UPDATE and DELETE use AND. `DataPermission.joinStr` can explicitly override this to OR or AND. Column values must match the generated SQL, including aliases such as `d.dept_id` and `u.create_by`. Plain, parenthesized and UNION SELECT branches are rewritten, and `BaseMapperPlus.selectVoPage` explicitly runs a filtered COUNT because the Quarkus pagination interceptor's internal COUNT bypasses the MyBatis plugin chain. `DataPermissionHelper.ignore { ... }` temporarily and nestably bypasses filtering for auxiliary lookups or association maintenance. Write paths first authorize and mutate the target table, reject zero-row or partially accessible batch operations, and only then maintain association tables under `ignore`; multi-table changes are transactional. Department descendant and ancestor updates remain permission-filtered so a failed subtree change rolls back the entire move or activation.
+
+Role creation and permission assignment retain RuoYi's trusted role-administrator model. Grant `system:role:add` and `system:role:edit` only to trusted administrators; data-scope filtering of the target role is not a delegated-administration boundary.
+
 ## Native image
 
 `soy-admin` owns `NativeReflectionConfig`, which registers request/response models, Excel models and framework-facing types. Native compilation uses Quarkus container-build in CI, followed by a readiness-endpoint smoke test. JVM tests do not replace native validation; no native performance or memory baseline has been claimed.

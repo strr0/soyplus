@@ -10,7 +10,10 @@ import com.soy.common.core.constant.SystemConstants
 import com.soy.common.core.domain.PageResult
 import com.soy.common.core.exception.ServiceException
 import com.soy.common.core.utils.StringUtils
+import com.soy.common.mybatis.annotation.DataColumn
+import com.soy.common.mybatis.annotation.DataPermission
 import com.soy.common.mybatis.core.page.PageQuery
+import com.soy.common.mybatis.helper.DataPermissionHelper
 import com.soy.system.api.PostService
 import com.soy.system.domain.SysPost
 import com.soy.system.domain.SysUserPost
@@ -19,8 +22,10 @@ import com.soy.system.domain.vo.SysPostVo
 import com.soy.system.mapper.SysDeptMapper
 import com.soy.system.mapper.SysPostMapper
 import com.soy.system.mapper.SysUserPostMapper
+import com.soy.system.service.ISysDeptService
 import com.soy.system.service.ISysPostService
 import jakarta.enterprise.context.ApplicationScoped
+import jakarta.transaction.Transactional
 
 /**
  * 岗位信息 服务层处理
@@ -30,12 +35,17 @@ class SysPostServiceImpl(
     private val postMapper: SysPostMapper,
     private val deptMapper: SysDeptMapper,
     private val userPostMapper: SysUserPostMapper,
+    private val deptService: ISysDeptService,
     private val objectMapper: ObjectMapper,
 ) : ISysPostService, PostService {
 
     /**
      * 分页查询岗位列表
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["dept_id"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun selectPagePostList(post: SysPostBo, pageQuery: PageQuery): PageResult<SysPostVo> {
         val page: Page<SysPostVo> = postMapper.selectPagePostList(pageQuery.build<SysPost>(), buildQueryWrapper(post))
         return PageResult.build<SysPostVo>(page.getRecords(), page.getTotal())
@@ -44,6 +54,10 @@ class SysPostServiceImpl(
     /**
      * 查询岗位信息集合
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["dept_id"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun selectPostList(post: SysPostBo): List<SysPostVo> {
         return postMapper.selectVoList(buildQueryWrapper(post))
     }
@@ -73,7 +87,9 @@ class SysPostServiceImpl(
         } else if (ObjectUtil.isNotNull(bo.belongDeptId)) {
             //部门树搜索
             wrapper.and({ x ->
-                val deptIds: List<Long> = deptMapper.selectDeptAndChildById(bo.belongDeptId!!)
+                val deptIds: List<Long> = DataPermissionHelper.ignore {
+                    deptMapper.selectDeptAndChildById(bo.belongDeptId!!)
+                }
                 x.`in`(SysPost::deptId, deptIds)
             })
         }
@@ -83,6 +99,10 @@ class SysPostServiceImpl(
     /**
      * 查询所有岗位
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["dept_id"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun selectPostAll(): List<SysPostVo> {
         return postMapper.selectVoList()
     }
@@ -90,6 +110,10 @@ class SysPostServiceImpl(
     /**
      * 通过岗位ID查询岗位信息
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["dept_id"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun selectPostById(postId: Long): SysPostVo? {
         return postMapper.selectVoById(postId)
     }
@@ -105,6 +129,10 @@ class SysPostServiceImpl(
     /**
      * 通过岗位ID串查询岗位
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["dept_id"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun selectPostByIds(postIds: List<Long>): List<SysPostVo> {
         return postMapper.selectVoList(KtQueryWrapper(SysPost::class.java)
             .eq(SysPost::status, SystemConstants.NORMAL)
@@ -149,27 +177,53 @@ class SysPostServiceImpl(
     /**
      * 删除岗位信息
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["dept_id"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun deletePostById(postId: Long): Int {
-        return postMapper.deleteById(postId)
+        val rows = postMapper.deleteById(postId)
+        if (rows == 0) {
+            throw ServiceException("没有权限访问岗位数据！")
+        }
+        return rows
     }
 
     /**
      * 批量删除岗位信息
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["dept_id"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
+    @Transactional
     override fun deletePostByIds(postIds: List<Long>): Int {
-        val list: MutableList<SysPost> = postMapper.selectByIds(postIds)
+        val distinctPostIds = postIds.distinct()
+        val list: MutableList<SysPost> = postMapper.selectByIds(distinctPostIds)
+        if (list.size != distinctPostIds.size) {
+            throw ServiceException("没有权限访问部分岗位数据！")
+        }
         for (post in list) {
-            if (this.countUserPostById(post.postId!!) > 0) {
+            if (DataPermissionHelper.ignore { countUserPostById(post.postId!!) } > 0) {
                 throw ServiceException("{}已分配，不能删除!", post.postName)
             }
         }
-        return postMapper.deleteByIds(postIds)
+        val rows = postMapper.deleteByIds(distinctPostIds)
+        if (rows != distinctPostIds.size) {
+            throw ServiceException("没有权限访问部分岗位数据！")
+        }
+        return rows
     }
 
     /**
      * 新增保存岗位信息
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["dept_id"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun insertPost(bo: SysPostBo): Int {
+        deptService.checkDeptDataScope(bo.deptId)
         val post: SysPost = objectMapper.convertValue(bo, SysPost::class.java)
         return postMapper.insert(post)
     }
@@ -177,9 +231,18 @@ class SysPostServiceImpl(
     /**
      * 修改保存岗位信息
      */
+    @DataPermission(
+        DataColumn(key = ["deptName"], value = ["dept_id"]),
+        DataColumn(key = ["userName"], value = ["create_by"]),
+    )
     override fun updatePost(bo: SysPostBo): Int {
+        deptService.checkDeptDataScope(bo.deptId)
         val post: SysPost = objectMapper.convertValue(bo, SysPost::class.java)
-        return postMapper.updateById(post)
+        val rows = postMapper.updateById(post)
+        if (rows == 0) {
+            throw ServiceException("没有权限访问岗位数据！")
+        }
+        return rows
     }
 
     /**

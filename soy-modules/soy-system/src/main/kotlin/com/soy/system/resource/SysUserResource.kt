@@ -303,6 +303,8 @@ class SysUserResource(
     @GET
     @Path("/unlock/{userId}")
     fun unlock(@PathParam("userId") userId: Long): R<Void> {
+        userService.checkUserAllowed(userId)
+        userService.checkUserDataScope(userId)
         val user = userService.selectUserById(userId)
         if (ObjectUtil.isNull(user)) {
             return R.fail("用户不存在")

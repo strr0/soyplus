@@ -1,6 +1,7 @@
 package com.soy.system.mapper
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper
+import com.baomidou.mybatisplus.core.toolkit.Constants
 import com.baomidou.mybatisplus.extension.kotlin.KtQueryWrapper
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page
 import com.soy.common.mybatis.core.mapper.BaseMapperPlus
@@ -107,4 +108,11 @@ interface SysUserMapper : BaseMapperPlus<SysUser, SysUserVo> {
     fun countUserById(userId: Long): Long {
         return this.selectCount(KtQueryWrapper(SysUser::class.java).eq(SysUser::userId, userId))
     }
+
+    override fun update(
+        @Param(Constants.ENTITY) user: SysUser,
+        @Param(Constants.WRAPPER) updateWrapper: Wrapper<SysUser>,
+    ): Int
+
+    override fun updateById(@Param(Constants.ENTITY) user: SysUser): Int
 }

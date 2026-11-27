@@ -99,7 +99,13 @@ object LoginHelper {
      * 匿名请求无 token，直接走 token 重载的空值分支，避免 getTokenSession 抛 SaTokenException。
      */
     @JvmStatic
-    fun <T : LoginUser> getLoginUser(): T? = getLoginUser(StpUtil.getTokenValue())
+    fun <T : LoginUser> getLoginUser(): T? = getLoginUser(currentToken())
+
+    private fun currentToken(): String? = try {
+        StpUtil.getTokenValue()
+    } catch (e: Exception) {
+        null
+    }
 
     /**
      * 根据指定 Token 获取登录用户信息。
