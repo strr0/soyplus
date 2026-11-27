@@ -2,10 +2,14 @@ package com.soy.system.service.impl
 
 import cn.hutool.core.collection.CollUtil
 import cn.hutool.core.convert.Convert
+import com.baomidou.mybatisplus.core.toolkit.IdWorker
 import com.baomidou.mybatisplus.extension.kotlin.KtQueryWrapper
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.soy.common.core.enums.PushSourceEnum
+import com.soy.common.core.enums.PushTypeEnum
 import com.soy.common.core.utils.StringUtils
 import com.soy.common.json.utils.JsonUtils
+import com.soy.common.push.helper.PushHelper
 import com.soy.system.api.MessageService
 import com.soy.system.api.domain.PushPayloadDTO
 import com.soy.system.domain.SysMessage
@@ -41,49 +45,49 @@ class SysMessageServiceImpl(
      * 发送指定用户文本消息
      */
     override fun sendMessage(userId: Long, message: String) {
-//        PushHelper.sendMessage(userId, buildDefaultMessage(message))
+        PushHelper.sendMessage(userId, buildDefaultMessage(message))
     }
 
     /**
      * 全局广播文本消息
      */
     override fun sendMessage(message: String) {
-//        PushHelper.sendMessage(buildDefaultMessage(message))
+        PushHelper.sendMessage(buildDefaultMessage(message))
     }
 
     /**
      * 发送指定用户自定义消息体
      */
     override fun sendMessage(userId: Long, payload: PushPayloadDTO) {
-//        PushHelper.sendMessage(userId, payload)
+        PushHelper.sendMessage(userId, payload)
     }
 
     /**
      * 全局广播自定义消息体
      */
     override fun sendMessage(payload: PushPayloadDTO) {
-//        PushHelper.sendMessage(payload)
+        PushHelper.sendMessage(payload)
     }
 
     /**
      * 批量发布消息给指定用户列表
      */
     override fun publishMessage(userIds: List<Long>, payload: PushPayloadDTO) {
-//        PushHelper.publishMessage(userIds, storeUsers(userIds, payload))
+        PushHelper.publishMessage(userIds, storeUsers(userIds, payload))
     }
 
     /**
      * 发布全局广播文本消息
      */
     override fun publishAll(message: String) {
-//        publishAll(buildDefaultMessage(message))
+        publishAll(buildDefaultMessage(message))
     }
 
     /**
      * 发布全局广播自定义消息体
      */
     override fun publishAll(payload: PushPayloadDTO) {
-//        PushHelper.publishAll(storeAll(payload))
+        PushHelper.publishAll(storeAll(payload))
     }
 
     /**
@@ -128,7 +132,9 @@ class SysMessageServiceImpl(
                     .apply("find_in_set({0}, send_user_ids)", userId)
             }
             )
-            .orderByDesc(SysMessage::createTime, SysMessage::messageId)) // 分页查询（只查第一页，最多100条）
+            .orderByDesc(SysMessage::createTime, SysMessage::messageId) // 最多100条
+            .last("LIMIT $BOX_LIMIT")
+        )
         return list.stream().map<SysMessageVo> { entity: SysMessage -> this.buildVo(entity) }.toList()
     }
 
@@ -137,8 +143,7 @@ class SysMessageServiceImpl(
      */
     private fun buildMessage(userIds: List<Long>?, payload: PushPayloadDTO): SysMessage {
         val message: SysMessage = SysMessage()
-        // 设置消息ID（无则自动生成）
-//        message.messageId = if (payload.messageId == null) IdGeneratorUtil.nextLongId() else payload.getMessageId()
+        message.messageId = payload.messageId ?: IdWorker.getId()
         message.category = resolveCategory(payload)
         message.type = payload.type
         message.source = payload.source
@@ -165,30 +170,27 @@ class SysMessageServiceImpl(
      * 判断消息是否需要存入消息盒子
      * 仅系统消息、通知消息需要存入
      */
-    private fun supportsMessageBox(payload: PushPayloadDTO): Boolean {
+    private fun supportsMessageBox(payload: PushPayloadDTO?): Boolean {
         if (payload == null) {
             return false
         }
-        // 仅消息/通知类型需要存入，排除LLM大模型消息
-//        if (StringUtils.equalsAny(payload.type, PushTypeEnum.MESSAGE.getType(), PushTypeEnum.NOTICE.getType())) {
-//            return !StringUtils.equalsAny(payload.type, PushTypeEnum.LLM.getType())
-//                    && !StringUtils.equalsAny(payload.source(), PushSourceEnum.LLM.getSource())
-//        }
-        return false
+        return (payload.type == PushTypeEnum.MESSAGE.type || payload.type == PushTypeEnum.NOTICE.type) &&
+            payload.type != PushTypeEnum.LLM.type &&
+            payload.source != PushSourceEnum.LLM.source
     }
 
     /**
      * 根据消息类型/来源自动解析消息分类
      */
     private fun resolveCategory(payload: PushPayloadDTO): String {
-//        if (StringUtils.equalsAny(payload.type, PushTypeEnum.NOTICE.getType())
-//            || StringUtils.equalsAny(payload.source, PushSourceEnum.NOTICE.getSource())
-//        ) {
-//            return CATEGORY_NOTICE
-//        }
-//        if (StringUtils.equalsAny(payload.source, PushSourceEnum.WORKFLOW.getSource())) {
-//            return CATEGORY_WORKFLOW
-//        }
+        if (payload.type == PushTypeEnum.NOTICE.type ||
+            payload.source == PushSourceEnum.NOTICE.source
+        ) {
+            return CATEGORY_NOTICE
+        }
+        if (payload.source == PushSourceEnum.WORKFLOW.source) {
+            return CATEGORY_WORKFLOW
+        }
         return CATEGORY_SYSTEM
     }
 
@@ -228,8 +230,7 @@ class SysMessageServiceImpl(
      * 构建默认格式的消息体
      */
     private fun buildDefaultMessage(message: String): PushPayloadDTO {
-        return PushPayloadDTO()
-//        return PushPayloadDTO(PushTypeEnum.MESSAGE, PushSourceEnum.BACKEND, message, null)
+        return PushPayloadDTO.of(PushTypeEnum.MESSAGE, PushSourceEnum.BACKEND, message, null)
     }
 
     companion object {

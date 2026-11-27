@@ -7,9 +7,10 @@
 - Authentication: captcha, RSA+AES login requests, JWT bearer tokens, logout, password locking and personal profile.
 - System management: users, roles, menus, departments, posts, dictionaries, parameters and notices.
 - Audit and monitoring: operation logs, login logs, online sessions and Redis cache information/key listing.
+- Real-time messaging: RuoYi-compatible SSE/WebSocket endpoints, Redis distributed publish/subscribe, duplicate-token replacement, heartbeat/timeout handling and message-box integration.
 - Infrastructure: MyBatis-Plus type-safe queries, RuoYi-compatible annotation/aspect data permissions, Redisson, asynchronous audit persistence, XSS filtering, repeat-submit protection, rate limiting and Excel import/export.
 
-Workflow, code generation, OSS, messaging and the other deferred RuoYi modules are not included yet. See [the RuoYi differences](docs/ruoyi-differences.md) for exact boundaries.
+Workflow, code generation, OSS and the other deferred RuoYi modules are not included yet. See [the RuoYi differences](docs/ruoyi-differences.md) for exact boundaries.
 
 ## Technology
 
@@ -20,6 +21,7 @@ Workflow, code generation, OSS, messaging and the other deferred RuoYi modules a
 | Persistence | MySQL 8, MyBatis-Plus 3.5.14 through quarkus-mybatis-plus |
 | Cache / session | Redis 6+, Redisson 4.8.0 |
 | Authentication | Sa-Token 1.46.0, JWT simple mode |
+| Messaging | Jakarta SSE / WebSocket, Mutiny, Redis topic `global:message` |
 | Excel | fesod-sheet 2.1.0-incubating |
 
 ## Source layout
@@ -33,6 +35,7 @@ soy-common/
 ├── soy-common-excel/              # fesod import/export support
 ├── soy-common-log/                # @Log and asynchronous audit events
 ├── soy-common-mybatis/            # MyBatis-Plus base entities, wrappers and interceptors
+├── soy-common-push/               # SSE/WebSocket sessions, Redis pub/sub and PushHelper
 ├── soy-common-redis/              # Redisson-based cache utilities
 ├── soy-common-web/                # REST filters, encryption, XSS, rate limit and exception mappers
 └── soy-common-satoken/            # Sa-Token integration and login-user context
@@ -76,6 +79,42 @@ The development and test profiles contain RuoYi-compatible public development ke
 
 The backend exposes routes without a global `/api` prefix. Configure the frontend development proxy to forward its `/dev-api` prefix to the backend root. Prefer same-origin reverse-proxy deployment for production.
 
+## Real-time messaging
+
+`soy-common-push` keeps the RuoYi connection route and message envelope. SSE is the default transport:
+
+```http
+GET /resource/message
+Authorization: Bearer <token>
+Accept: text/event-stream
+```
+
+Close an SSE connection explicitly with authenticated `GET /resource/message/close`. For WebSocket, set `message.transport=websocket` and connect to `/resource/message?token=<token>`; the endpoint answers text `ping` with `pong` and rejects a missing or invalid token. Because the two transports share one route, only the configured transport accepts connections.
+
+| Property | Default | Purpose |
+|---|---|---|
+| `message.enabled` | `true` | Disables subscriptions and makes helper calls no-ops when false |
+| `message.transport` | `sse` | `sse` or `websocket`; unknown values fall back to SSE |
+| `message.path` | `/resource/message` | Fixed annotation route; changing it fails startup |
+| `message.allowed-origins` | `*` | WebSocket Origin allowlist; restrict this in production |
+| `message.sse-timeout` | `86400000` | SSE connection lifetime in milliseconds |
+| `message.heartbeat-interval` | `60` | SSE comment heartbeat interval in seconds |
+| `message.websocket-send-time-limit` | `10000` | WebSocket send wait limit in milliseconds |
+| `message.websocket-buffer-size-limit` | `64000` | WebSocket text/binary buffer limit in bytes |
+
+Backend callers use the original static-style API. Local calls deliver to connected sessions; publish calls use the Redis `global:message` topic for cross-instance delivery. An empty or null user list means broadcast.
+
+```kotlin
+import com.soy.common.push.helper.PushHelper
+import com.soy.system.api.domain.PushPayloadDTO
+
+PushHelper.sendMessage(userId, PushPayloadDTO.of(message = "任务已完成"))
+PushHelper.publishMessage(listOf(userId), PushPayloadDTO.of(message = "定向通知"))
+PushHelper.publishAll(PushPayloadDTO.of(message = "系统广播"))
+```
+
+`SysMessageServiceImpl` stores eligible message/notice payloads in the RuoYi message tables before publishing them. The current-user message box remains available at `GET /resource/message/box`.
+
 ## Develop
 
 ```bash
@@ -101,7 +140,7 @@ Tests require the initialized MySQL schema and a running Redis instance. The tes
 ./gradlew :soy-admin:build
 ```
 
-Verification snapshot (2026-11-26): 33 JVM test suites / 267 tests passed, with no failures, errors or skips. The separate `plus-ui` 6.1.0 client passed browser CRUD for the implemented system-management aggregates and user import/export; role permission-tree mutation and a real `test1` browser login remain unexercised.
+Verification snapshot (2026-11-27): 41 JVM test suites / 289 tests passed, with no failures, errors or skips. This includes six push session-manager unit tests and real SSE/WebSocket integration tests for authentication, Redis delivery, explicit SSE disconnect, ping/pong and missing-token rejection. The separate `plus-ui` 6.1.0 client passed browser CRUD for the implemented system-management aggregates and user import/export; role permission-tree mutation, a real `test1` browser login and browser-side SSE/WebSocket consumption remain unexercised.
 
 The JVM distribution is generated at:
 

@@ -16,6 +16,7 @@ dependencies {
     implementation(project(":soy-common:soy-common-excel"))
     implementation(project(":soy-common:soy-common-log"))
     implementation(project(":soy-common:soy-common-mybatis"))
+    implementation(project(":soy-common:soy-common-push"))
     implementation(project(":soy-common:soy-common-redis"))
     implementation(project(":soy-common:soy-common-web"))
     implementation(project(":soy-common:soy-common-satoken"))

@@ -10,11 +10,13 @@ import com.soy.common.log.event.LoginInfoEvent
 import com.soy.common.log.event.OperLogEvent
 import com.soy.common.mybatis.core.domain.BaseEntity
 import com.soy.common.mybatis.core.page.PageQuery
+import com.soy.common.push.dto.PushDTO
 import com.soy.system.api.domain.PostDTO
 import com.soy.system.api.domain.RoleDTO
 import com.soy.system.api.model.LoginBody
 import com.soy.system.api.model.LoginUser
 import com.soy.system.api.model.PasswordLoginBody
+import com.soy.system.api.domain.PushPayloadDTO
 import com.soy.system.domain.SysClient
 import com.soy.system.domain.SysConfig
 import com.soy.system.domain.SysDictData
@@ -55,6 +57,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection
 @RegisterForReflection(
     targets = [
         R::class, PageResult::class, LoginUser::class, RoleDTO::class, PostDTO::class,
+        PushDTO::class, PushPayloadDTO::class,
         BaseEntity::class, PageQuery::class, SysDictType::class, SysOperLog::class, OperLogEvent::class,
         XssValidator::class, CaptchaResource.CaptchaVo::class,
         LoginVo::class, LoginBody::class, PasswordLoginBody::class, LoginInfoEvent::class,

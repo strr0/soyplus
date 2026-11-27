@@ -13,9 +13,10 @@ soy-admin
 │   ├── soy-common/soy-common-excel → json → core
 │   ├── soy-common/soy-common-log → core, satoken
 │   ├── soy-common/soy-common-mybatis → core, satoken
+│   ├── soy-common/soy-common-push → api-system, core, json, redis, satoken
 │   └── soy-common/soy-common-redis → core, satoken
 ├── soy-common/soy-common-satoken → soy-api-system, core
-└── soy-common/soy-common-{core,json,excel,log,mybatis,redis,web,satoken}
+└── soy-common/soy-common-{core,json,excel,log,mybatis,push,redis,web,satoken}
 ```
 
 `soy-api-system` contains shared system contracts used by Sa-Token and the system module. It is not a second application. All packages begin with `com.soy`; RuoYi business concepts and frontend-facing resource names are retained.
@@ -71,10 +72,22 @@ SELECT combines multiple role scopes with OR; UPDATE and DELETE use AND. `DataPe
 
 Role creation and permission assignment retain RuoYi's trusted role-administrator model. Grant `system:role:add` and `system:role:edit` only to trusted administrators; data-scope filtering of the target role is not a delegated-administration boundary.
 
+## Real-time messaging
+
+Application services use `PushHelper` to deliver through the selected transport. `PushDispatcher` chooses SSE or WebSocket from configuration and delegates connection management to the corresponding session manager. `MessageTopicListener` subscribes once to the Redis topic `global:message` and dispatches the decoded `PushDTO`; a null or empty user list means broadcast, while a non-empty list is deduplicated before per-user delivery.
+
+For local calls, `PushHelper.sendMessage` delivers directly to connected sessions. `publishMessage` and `publishAll` serialize a `PushDTO` to JSON and publish it through Redis, allowing another application instance's listener to deliver it. When `message.enabled=false`, the listener is not subscribed, helper calls are no-ops and connection attempts are rejected.
+
+The SSE and WebSocket managers maintain a concurrent user/token connection registry. A new connection with the same user and token sends `kicked` to the old connection before closing it. Cleanup compares connection identity, so a late callback from an old connection cannot remove its replacement. SSE connections use bounded backpressure, configurable comment heartbeats and a lifetime timeout. WebSocket connections apply configurable send timeouts and buffer limits.
+
+`MessageSseResource` is a Quarkus REST resource returning `Multi<OutboundSseEvent>` with per-connection injected `Sse`; it uses `SaResponseForQuarkus` for response headers rather than a Servlet response adapter. `MessageWebSocketEndpoint` is a Jakarta `@ServerEndpoint`. Its handshake does not pass through the REST Sa-Token filter, so `@OnOpen` explicitly reads the query-string token, strips the configured Sa-Token prefix and resolves the login user. Origin checking is handled by `MessageWebSocketConfigurator`, including the null Origin passed by Undertow when the header is absent.
+
+The shared `/resource/message` route must remain constant because Jakarta endpoint/resource annotations require compile-time values. Changing `message.path` therefore fails startup rather than silently producing an unreachable connection. The push library is explicitly registered with `quarkus.index-dependency` in `soy-admin` so its REST resource and CDI beans are discovered.
+
 ## Native image
 
 `soy-admin` owns `NativeReflectionConfig`, which registers request/response models, Excel models and framework-facing types. Native compilation uses Quarkus container-build in CI, followed by a readiness-endpoint smoke test. JVM tests do not replace native validation; no native performance or memory baseline has been claimed.
 
 ## Delivery boundaries
 
-Frontend regression uses the separate `plus-ui` 6.1.0 source and a running JVM backend. The implemented parameter, dictionary, post, department, role, menu, notice and user aggregates passed browser CRUD sweeps on 2026-11-26; audit/monitor pages, user import/update/export, duplicate-submit rejection and invalid-token rejection were also exercised. Role permission-tree mutation and a real `test1` browser login were not exercised; permission-insufficient behavior is covered by JVM integration tests. SSE messaging remains deferred with a known MIME-type warning. Workflow, code generation, OSS and other deferred aggregates remain outside the implemented scope; see [RuoYi differences](ruoyi-differences.md) and [migration plan](migration-plan.md).
+Frontend regression uses the separate `plus-ui` 6.1.0 source and a running JVM backend. The implemented parameter, dictionary, post, department, role, menu, notice and user aggregates passed browser CRUD sweeps on 2026-11-26; audit/monitor pages, user import/update/export, duplicate-submit rejection and invalid-token rejection were also exercised. Role permission-tree mutation and a real `test1` browser login were not exercised; permission-insufficient behavior is covered by JVM integration tests. Backend SSE/WebSocket integration is verified on 2026-11-27 with real connections and Redis delivery, but browser-side message consumption remains unexercised. Workflow, code generation, OSS and other deferred aggregates remain outside the implemented scope; see [RuoYi differences](ruoyi-differences.md) and [migration plan](migration-plan.md).

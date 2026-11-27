@@ -1,5 +1,7 @@
 package com.soy.system.api.domain
 
+import com.soy.common.core.enums.PushSourceEnum
+import com.soy.common.core.enums.PushTypeEnum
 import java.io.Serializable
 
 /**
@@ -40,4 +42,31 @@ class PushPayloadDTO(
      * 时间戳
      */
     var timestamp: Long? = null,
-) : Serializable
+) : Serializable {
+    companion object {
+        @JvmStatic
+        @JvmOverloads
+        fun of(
+            type: String? = null,
+            source: String? = null,
+            message: String? = null,
+            data: Any? = null,
+        ): PushPayloadDTO = PushPayloadDTO(
+            type = type?.takeIf { it.isNotBlank() } ?: PushTypeEnum.MESSAGE.type,
+            source = source?.takeIf { it.isNotBlank() } ?: PushSourceEnum.BACKEND.source,
+            message = message,
+            data = data,
+            timestamp = System.currentTimeMillis(),
+        )
+
+        @JvmStatic
+        @JvmOverloads
+        fun of(
+            type: PushTypeEnum?,
+            source: PushSourceEnum?,
+            message: String? = null,
+            data: Any? = null,
+            path: String? = null,
+        ): PushPayloadDTO = of(type?.type, source?.source, message, data).also { it.path = path }
+    }
+}
