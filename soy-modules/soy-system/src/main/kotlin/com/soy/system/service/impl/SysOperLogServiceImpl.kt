@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.soy.common.core.domain.PageResult
 import com.soy.common.core.utils.StringUtils
-import com.soy.common.log.event.OperLogEvent
 import com.soy.common.mybatis.core.page.PageQuery
 import com.soy.system.domain.SysOperLog
 import com.soy.system.domain.bo.SysOperLogBo
@@ -23,18 +22,6 @@ class SysOperLogServiceImpl(
     private val operLogMapper: SysOperLogMapper,
     private val objectMapper: ObjectMapper
 ) : ISysOperLogService {
-
-    /**
-     * 操作日志记录
-     */
-//    @Async
-//    @EventListener
-    fun recordOper(operLogEvent: OperLogEvent) {
-        val operLog: SysOperLogBo = objectMapper.convertValue(operLogEvent, SysOperLogBo::class.java)
-        // 远程查询操作地点
-//        operLog.operLocation = AddressUtils.getRealAddressByIP(operLog.operIp)
-        insertOperlog(operLog)
-    }
 
     /**
      * 分页查询操作日志列表

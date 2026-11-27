@@ -5,13 +5,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.soy.common.core.domain.PageResult
 import com.soy.common.core.utils.StringUtils
-import com.soy.common.log.event.LoginInfoEvent
 import com.soy.common.mybatis.core.page.PageQuery
 import com.soy.system.domain.SysLoginInfo
 import com.soy.system.domain.bo.SysLoginInfoBo
 import com.soy.system.domain.vo.SysLoginInfoVo
 import com.soy.system.mapper.SysLoginInfoMapper
-import com.soy.system.service.ISysClientService
 import com.soy.system.service.ISysLoginInfoService
 import jakarta.enterprise.context.ApplicationScoped
 import java.time.LocalDateTime
@@ -22,64 +20,8 @@ import java.time.LocalDateTime
 @ApplicationScoped
 class SysLoginInfoServiceImpl(
     private val loginInfoMapper: SysLoginInfoMapper,
-    private val clientService: ISysClientService,
     private val objectMapper: ObjectMapper,
 ) : ISysLoginInfoService {
-
-    /**
-     * 记录登录信息
-     */
-//    @Async
-//    @EventListener
-    fun recordLoginInfo(loginInfoEvent: LoginInfoEvent) {
-//        val userAgent: UserAgent = UserAgentUtil.parse(loginInfoEvent.userAgent)
-//        val ip: String? = loginInfoEvent.ip
-//        // 客户端信息
-//        val clientId: String? = loginInfoEvent.clientId
-//        var client: SysClientVo? = null
-//        if (StringUtils.isNotBlank(clientId)) {
-//            client = clientService.queryByClientId(clientId)
-//        }
-//
-//        val address: String? = AddressUtils.getRealAddressByIP(ip)
-//        val s = getBlock(ip) +
-//                address +
-//                getBlock(loginInfoEvent.username) +
-//                getBlock(loginInfoEvent.status) +
-//                getBlock(loginInfoEvent.message)
-//        // 打印信息到日志
-//        log.info(s, loginInfoEvent.getArgs())
-//        // 获取客户端操作系统
-//        val os: String? = userAgent.getOs().getName()
-//        // 获取客户端浏览器
-//        val browser: String? = userAgent.getBrowser().getName()
-//        // 封装对象
-//        val loginInfo: SysLoginInfoBo = SysLoginInfoBo()
-//        loginInfo.userName = loginInfoEvent.username
-//        if (ObjectUtil.isNotNull(client)) {
-//            loginInfo.clientKey = client.clientKey
-//            loginInfo.deviceType = client.deviceType
-//        }
-//        loginInfo.ipaddr = ip
-//        loginInfo.loginLocation = address
-//        loginInfo.browser = browser
-//        loginInfo.os = os
-//        loginInfo.msg = loginInfoEvent.message
-//        // 日志状态
-//        if (StringUtils.equalsAny(
-//                loginInfoEvent.status,
-//                Constants.LOGIN_SUCCESS,
-//                Constants.LOGOUT,
-//                Constants.REGISTER
-//            )
-//        ) {
-//            loginInfo.status = Constants.SUCCESS
-//        } else if (Constants.LOGIN_FAIL == loginInfoEvent.status) {
-//            loginInfo.status = Constants.FAIL
-//        }
-//        // 插入数据
-//        insertLoginInfo(loginInfo)
-    }
 
     /**
      * 将日志片段包装为统一的方括号格式。
